@@ -39,13 +39,14 @@
     <div class="canvas" id="canvas">
       <p class="hint" id="hint" role="status"></p>
       <span class="tag l" id="tagL"></span><span class="tag r" id="tagR"></span>
+      <p class="about" id="about" hidden>Muscles above the hips: one man’s, reshaped.</p>
       <div id="tip"></div>
       <div class="loading" id="loading"><p>Loading the body</p><progress id="progress" max="100" value="0"></progress></div>
     </div>
     <footer class="tools">
       <button class="btn" id="home">Whole body</button>
       <div class="seg" id="turn" role="group" aria-label="View from"><button data-v="front">Front</button><button data-v="back">Back</button><button data-v="right">Right</button><button data-v="left">Left</button></div>
-      <div class="seg" id="layer" role="group" aria-label="Layer"><button data-v="skin">Skin</button><button data-v="bones">Bones</button><button data-v="organs">Organs</button><button data-v="vessels">Vessels</button><button data-v="derm">Dermatomes</button></div>
+      <div class="seg" id="layer" role="group" aria-label="Layer"><button data-v="skin">Skin</button><button data-v="muscles">Muscles</button><button data-v="bones">Bones</button><button data-v="organs">Organs</button><button data-v="vessels">Vessels</button><button data-v="derm">Dermatomes</button></div>
     </footer>
     <footer class="ptools" id="ptools"><button class="big" data-v="turn">Turn around</button><button class="big" data-v="whole">Whole body</button></footer>
   </section>

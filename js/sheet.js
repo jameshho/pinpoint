@@ -5,12 +5,12 @@ function wrap(text, width, size, bold) { const out = []; for (const para of text
 
 /** ops: {t:'text'|'img'|'rule', page, x, y, ...}; y runs down from the top. */
 export function layout({ title, date, views, sections, footer }, onePage) {
-  const ops = []; let page = 0, y = M; const room = h => { if (!onePage && y + h > H - M - 14) { page++; y = M; } };
+  const ops = []; let page = 0, y = M; const foot = wrap(footer, W - 2 * M, 7.5), room = h => { if (!onePage && y + h > H - M - 4 - foot.length * 10) { page++; y = M; } };
   const text = (s, size, bold, color = '#13212e', gap = 1.38) => { for (const l of wrap(s, W - 2 * M, size, bold)) { room(size * gap); ops.push({ t: 'text', page, x: M, y: y + size, s: l, size, bold, color }); y += size * gap; } };
   text(title, 18, true); text(date, 9.5, false, '#566878'); y += 8;
-  let x = M, row = 0; for (const v of views) { if (x + v.w > W - M + 1) { x = M; y += row + 26; row = 0; } if (!onePage && y + v.h + 26 > H - M) { page++; y = M; x = M; row = 0; } ops.push({ t: 'img', page, x, y, w: v.w, h: v.h, canvas: v.canvas }, { t: 'text', page, x, y: y + v.h + 12, s: fit(v.label, v.w), size: 8.5, color: '#566878' }); x += v.w + 12; row = Math.max(row, v.h); } y += row + 30;
+  let x = M, row = 0; for (const v of views) { if (x + v.w > W - M + 1) { x = M; y += row + 26; row = 0; } if (!onePage && y + v.h + 26 > H - M - 4 - foot.length * 10) { page++; y = M; x = M; row = 0; } ops.push({ t: 'img', page, x, y, w: v.w, h: v.h, canvas: v.canvas }, { t: 'text', page, x, y: y + v.h + 12, s: fit(v.label, v.w), size: 8.5, color: '#566878' }); x += v.w + 12; row = Math.max(row, v.h); } y += row + 30;
   for (const s of sections) { if (!s.body) continue; room(44); text(s.head, 11.5, true); y += 2; text(s.body, 10.5, false); y += 11; }
-  const pages = page + 1, height = onePage ? y + 40 : H; for (let i = 0; i < pages; i++) ops.push({ t: 'text', page: i, x: M, y: height - 24, s: footer, size: 7.5, color: '#566878' });
+  const pages = page + 1, height = onePage ? y + 30 + foot.length * 10 : H; for (let i = 0; i < pages; i++) foot.forEach((s, l) => ops.push({ t: 'text', page: i, x: M, y: height - 24 - (foot.length - 1 - l) * 10, s, size: 7.5, color: '#566878' }));
   return { ops, pages, height };
 }
 const fit = (t, w) => { if (measure(t, 8.5) <= w) return t; while (t && measure(`${t}...`, 8.5) > w) t = t.slice(0, -1); return `${t.trim()}...`; };

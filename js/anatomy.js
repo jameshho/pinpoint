@@ -60,16 +60,16 @@ function direction(words) {
   return rest.length ? `${rest.join(' and ')} to${lr ? ` and to the ${lr} of` : ''}` : `to the ${lr} of`;
 }
 
-/** Well above a joint the smaller area is no longer the joint's own. */
-const ABOVE = { foot: 'distal lower leg', knee: 'distal thigh', elbow: 'distal upper arm' };
+/** Well above a joint the point belongs to the next part up: [its region, the smaller area]. */
+const ABOVE = { foot: ['lower leg', 'distal lower leg'], knee: ['thigh', 'distal thigh'], elbow: ['arm', 'distal upper arm'] };
 /** Everything the panel says about a point. cm and dirs are what js/plain.js needs to say the same in everyday words. */
 export function describe(p, n, sex, marks) {
   const hit = nearest(p, n, sex, marks), l = BY_ID[hit.id], over = hit.d <= near(l), s = SIDE[hit.side], midline = hit.k === 'M';
   const named = midline ? l.term : `${s} ${l.term}`, cm = hit.d < .0095 ? 0 : Math.round(hit.d * 100), dirs = over ? [] : heading(sub(p, hit.at), hit, sex, marks);
   const where = over ? `over the ${named}` : `${cm ? `about ${cm} cm` : 'just'} ${direction(dirs)} the ${named}`;
   const under = typeof l.under === 'string' ? l.under : l.under[hit.side] || l.under[sex] || l.under.M;
-  const area = hit.d > .045 && dirs.includes('proximal') && ABOVE[l.region] || l.area;
-  return { id: hit.id, k: hit.k, side: midline && over ? 'M' : hit.side, region: l.region, over, cm, dirs, area, leg: alongLeg(l), title: cap(over ? named : `${midline ? '' : s + ' '}${area || label(l.region)}${area === l.term ? '' : `, near the ${l.term}`}`), where, under, dermatome: dermatome(p, n, sex, marks) };
+  const [region, area] = hit.d > .045 && dirs.includes('proximal') && ABOVE[l.region] || [l.region, l.area];
+  return { id: hit.id, k: hit.k, side: midline && over ? 'M' : hit.side, region, over, cm, dirs, area, leg: alongLeg(l), title: cap(over ? named : `${midline ? '' : s + ' '}${area || label(l.region)}${area === l.term ? '' : `, near the ${l.term}`}`), where, under, dermatome: dermatome(p, n, sex, marks) };
 }
 
 /* ── Dermatomes: an approximate map after the usual ASIA key points ── */
@@ -144,12 +144,16 @@ const FIRST = { shoulder: 'subacromial', elbow: 'lat-epi', wrist: 'dorsal-wrist'
 const flatten = x => x.toLowerCase().replace(/['’]/g, '');
 /** How well one word fits: the whole word beats its beginning, and that beats the middle of a longer word. */
 const fit = (w, text) => { const i = text.indexOf(w); if (i < 0) return 0; const list = text.split(/[^a-z0-9]+/); return list.includes(w) ? 1 : list.some(x => x.startsWith(w)) ? .8 : .3; };
+/** Everyday and older names of muscles. */
+const ALSO = [[/biceps femoris|semitendinosus|semimembranosus/, 'hamstrings'], [/rectus femoris|vastus/, 'quadriceps quads'], [/supraspinatus|infraspinatus|teres minor|subscapularis/, 'rotator cuff'], [/gastrocnemius|soleus/, 'calf triceps surae'], [/gluteus/, 'glutes buttock'], [/latissimus/, 'lats'], [/trapezius/, 'traps'], [/fibularis/, 'peroneus peroneal'], [/rectus abdominis/, 'abs'], [/iliacus|psoas/, 'iliopsoas hip flexor'], [/sternocleidomastoid/, 'scm'], [/adductor (longus|brevis|magnus)|gracilis|pectineus/, 'groin inner thigh']];
+/** Every word a model part can be found by. */
+const partWords = (p, shown) => flatten(`${p.name} ${shown} ${p.layer === 'muscles' ? ALSO.filter(a => a[0].test(p.name.toLowerCase())).map(a => a[1]).join(' ') : ''}`);
 const wordsOf = l => [l.term, plainWords(l), l.also, typeof l.under === 'string' ? l.under : Object.values(l.under).join(' '), `${l.region} ${label(l.region)} ${l.area || ''} ${AREA[l.area] || ''}`].map(flatten), TEXT = LANDMARKS.map(l => wordsOf(l).join(' '));
 /** Places and model parts for what someone typed, best first. Medical and everyday words both work; everyday says which of the two to show. */
 export function search(q, sex, parts, everyday = false, partName = x => x) {
   const t = flatten(q).split(/[\s,]+/).filter(Boolean); if (!t.length) return [];
   const want = t.find(w => w === 'left' || w === 'right'), some = t.filter(w => !SMALL.test(w)), hits = []; let words = some.length ? some : t.filter(w => w !== want);
-  const asked = words.join(' '), known = words.filter(w => TEXT.some(x => x.includes(w)) || parts.some(p => flatten(p.name).includes(w))); if (known.length) words = known; // a word that fits nothing doesn't spoil the rest
+  const asked = words.join(' '), known = words.filter(w => TEXT.some(x => x.includes(w)) || parts.some(p => partWords(p, partName(p.name)).includes(w))); if (known.length) words = known; // a word that fits nothing doesn't spoil the rest
   const phrase = words.join(' ');
   for (const l of LANDMARKS) {
     if (l.sex && l.sex !== sex) continue;
@@ -162,7 +166,9 @@ export function search(q, sex, parts, everyday = false, partName = x => x) {
     const side = want && !l.mid ? [want === 'left' ? 'L' : 'R'] : l.mid ? ['M'] : ['R', 'L'];
     for (const k of side) hits.push({ kind: 'spot', id: l.id, k, text: everyday ? cap(PLACE[l.id].replace('~', SIDE[k])) : cap(`${SIDE[k]} ${l.term}`.trim()), score });
   }
-  for (const p of parts) { const name = p.name.toLowerCase(), shown = everyday ? partName(p.name) : p.name, both = flatten(`${name} ${shown}`); if (p.layer !== 'skin' && t.every(w => both.includes(w))) hits.push({ kind: 'part', name: p.name, layer: p.layer, text: shown, score: name.startsWith(t[0]) ? 3.5 : 1.5 }); }
+  // A place to mark comes before a muscle to look at, unless only the muscle is called that.
+  for (const p of parts) { const name = p.name.toLowerCase(), plainName = partName(p.name), shown = everyday ? plainName : p.name; if (p.layer === 'skin' || !t.every(w => partWords(p, plainName).includes(w))) continue; const own = flatten(`${name} ${plainName}`);
+    hits.push({ kind: 'part', name: p.name, layer: p.layer, text: shown, score: p.layer === 'muscles' ? (t.every(w => own.includes(w)) ? 1.6 : 1) + ([name, plainName].some(n => flatten(n).replace(/^\W*(left|right) /, '').trim().startsWith(t.filter(w => !/^(left|right)$/.test(w)).join(' '))) ? .2 : 0) : name.startsWith(t[0]) ? 3.5 : 1.5 }); }
   const looser = t.filter(w => !/^(under|below|above|near|behind|beside)$/.test(w)); if (!hits.length && looser.length && looser.length < t.length) return search(looser.join(' '), sex, parts, everyday, partName);
   return hits.sort((a, b) => b.score - a.score).slice(0, 10);
 }

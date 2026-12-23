@@ -54,7 +54,7 @@ export const LANDMARKS = [
     ['subacromial', 'lateral subacromial region', 'supraspinatus tendon, subacromial bursa, greater tubercle', 'f .222 .585', 'f .208 .568', 'rotator cuff impingement bursitis'],
     ['gt-hum', 'greater tubercle of the humerus', 'supraspinatus, infraspinatus and teres minor insertions', 'o -.022 .56', 'o -.078 .543', 'rotator cuff tuberosity shoulder bump'],
     ['deltoid-mid', 'lateral deltoid, mid-portion', 'deltoid, axillary nerve, proximal humerus', 'o -.022 .528', 'o -.078 .515', 'outer shoulder muscle injection site'],
-    ['deltoid', 'lateral deltoid, near its insertion', 'deltoid, axillary nerve sensory area', 'f .245 .495', 'f .225 .48', 'outer upper arm'],
+    ['deltoid', 'lateral deltoid, near its insertion', 'deltoid, axillary nerve sensory area', 'o -.012 .485', 'o -.075 .475', 'outer upper arm'],
   ], 'lateral shoulder'),
   ...R('shoulder', [
     ['coracoid', 'coracoid process', 'pectoralis minor, short head of biceps, coracobrachialis', 'f .145 .585', 'f .135 .562', 'front of shoulder'],
@@ -215,7 +215,7 @@ export const LANDMARKS = [
   ]),
   ...R('thigh', [
     ['quad', 'anterior mid-thigh', 'rectus femoris, vastus intermedius, femoral shaft', 'f .135 -.15', 'f .13 -.15', 'quadriceps'],
-    ['adductors', 'medial thigh', 'adductor muscles, gracilis, great saphenous vein', 'f .075 -.13', 'f .062 -.14', 'inner thigh groin strain'],
+    ['adductors', 'medial thigh', 'adductor muscles, gracilis, great saphenous vein', 'i .035 -.10', 'i -.034 -.12', 'inner thigh groin strain'],
     ['itb', 'lateral mid-thigh', 'iliotibial band, vastus lateralis', 'o 0 -.17', 'o -.05 -.17', 'outer thigh it band'],
     ['hamstring', 'posterior mid-thigh', 'hamstring muscles, sciatic nerve', 'b .125 -.17', 'b .12 -.18', 'hamstring'],
   ]),

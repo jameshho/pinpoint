@@ -1,6 +1,6 @@
 // Pain words, symptoms, red flags, and the sentences and questions built from them.
 import { label, cap } from './anatomy.js';
-import { feel, plainWhere } from './plain.js';
+import { feel, plainMuscles, plainWhere } from './plain.js';
 
 export const TYPES = ['sharp', 'dull', 'aching', 'burning', 'stabbing', 'throbbing', 'cramping', 'shooting', 'electric', 'pressure', 'tingling', 'numbness', 'stiffness', 'itching'];
 export const ONSET = ['sudden', 'gradual', 'after injury', 'after overuse', 'after surgery'];
@@ -87,7 +87,7 @@ export function dropFromLinks(links, i) {
 }
 export function summary(c) {
   if (!c.spots.length) return '';
-  const lines = c.spots.map((s, i) => `${c.spots.length > 1 ? `${i + 1}. ` : ''}${cap(painText(s))}.`);
+  const lines = c.spots.map((s, i) => `${c.spots.length > 1 ? `${i + 1}. ` : ''}${cap(painText(s))}.${s.muscles?.length ? ` Muscles there (from a 3D model, approximate): ${s.muscles.slice(0, 3).join(', ')}.` : ''}`);
   const head = `${cap(person(c))}.`, sym = c.symptoms.length ? `Associated symptoms: ${list(c.symptoms)}.` : '', fl = c.flags.length ? `Red flags reported: ${list(c.flags)}.` : '';
   return [head, ...lines, linkText(c), sym, fl].filter(Boolean).join('\n');
 }
@@ -96,7 +96,7 @@ export function summary(c) {
 export function plainSummary(c) {
   if (!c.spots.length) return '';
   const many = c.spots.length > 1, said = (a, g) => list(a.map(x => { const t = say(x, g); return t[0].toLowerCase() + t.slice(1); }));
-  const lines = c.spots.map((s, i) => [`${many ? `${i + 1}. ` : ''}Pain here: ${plainWhere(s.d)} (medical: ${s.d.where})`, s.types.length ? `Feels: ${s.types.map(t => feel(t).toLowerCase()).join('; ')}` : '', s.severity === null ? '' : `How bad: ${s.severity} out of 10`, s.onset ? `Started ${SAY[s.onset]}` : '', s.duration ? `How long: ${SAY[s.duration]}` : '', s.pattern.length ? cap(said(s.pattern)) : '', s.spread ? `Spreads to: ${s.spread.d ? plainWhere(s.spread.d) : s.spread.where}` : ''].filter(Boolean).join('. ') + '.');
+  const lines = c.spots.map((s, i) => [`${many ? `${i + 1}. ` : ''}Pain here: ${plainWhere(s.d)} (medical: ${s.d.where})`, s.types.length ? `Feels: ${s.types.map(t => feel(t).toLowerCase()).join('; ')}` : '', s.severity === null ? '' : `How bad: ${s.severity} out of 10`, s.onset ? `Started ${SAY[s.onset]}` : '', s.duration ? `How long: ${SAY[s.duration]}` : '', s.pattern.length ? cap(said(s.pattern)) : '', s.spread ? `Spreads to: ${s.spread.d ? plainWhere(s.spread.d) : s.spread.where}` : ''].filter(Boolean).join('. ') + `.${s.muscles?.length ? ` Muscles there (from a 3D model, roughly): ${plainMuscles(s.muscles.slice(0, 3))}.` : ''}`);
   const who = `${cap(c.sex)}${c.age ? `, ${/^\d/.test(c.age) ? 'aged ' : ''}${SAY[c.age]}` : ''}.`;
   return [who, ...lines, linkText(c), c.symptoms.length ? `Also: ${said(c.symptoms)}.` : '', c.flags.length ? `Warning signs reported: ${said(c.flags)}.` : ''].filter(Boolean).join('\n');
 }

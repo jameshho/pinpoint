@@ -15,6 +15,11 @@ Dev server: `pinpoint` in `.claude/launch.json`, port 8174. Tests: `node --test 
   for a tap. Every tap is measured on the simple skin (`body.touch`), also after the detailed one is shown, so a place never changes its wording. Keep it that way.
 - `-beneath.bin` holds the names of what lies under each corner of the detailed skin: run `node tools/build-beneath.mjs` (about 40 s) after rebuilding the models or moving landmarks.
 - The patient's screen never shows clinical or alarming text: `js/patient.js` must not import `clinical.js` or `connections.js` (a test checks). While it is on, the clinician's panel is emptied.
+- Muscles: `node --max-old-space-size=8000 tools/build-muscles.mjs [--cache folder] [--sex male]` (3 to 4 minutes; steps are cached, by default in the temp folder, so delete a cached step after changing its code or its sources) writes
+  `-muscles.bin` and `-musclenames.bin` (which muscles lie under each corner of the detailed skin, outermost first). Run it after rebuilding the models or moving landmarks.
+  `tools/muscle-sources.mjs` reads the sources, `tools/warp.mjs` has the maths. Sources, not in git: `models-src/bodyparts3d`, `models-src/denver-female`, `models-src/denver-male`.
+  They are never in the simple file, and the names load after the detailed skin, so the first tap stays fast. `AGREE` in the builder lists the places where a name is left out unless it fits:
+  add a new landmark there when the model names something its own text contradicts (`tests/muscles.test.mjs` has the same list). The arms are fitted to the elbow, wrist, hand and shoulder landmarks, so moving those moves the muscles.
 - The model files come from `node --max-old-space-size=8000 tools/build-models.mjs`, which needs the original GLBs in `models-src/` (not in git):
   `https://cdn.humanatlas.io/digital-objects/ref-organ/united-{female,male}/v1.5/assets/3d-vh-{f,m}-united.glb`, saved as `female.glb` and `male.glb`.
 - `tools/views.html?sex=male&view=front&c=x,y&h=height&m=1` shows a flat view with a coordinate grid and the landmarks, for placing new ones. `names=1`, `only=foot`, `side=R`, `cut=0` (clip away what is in front) and `at=x,y,z&turn=&tilt=` help at the joints.

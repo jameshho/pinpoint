@@ -3,7 +3,7 @@ import { BY_ID, REGIONS, describe, dermatome, label, cap, search, sideOf } from 
 import { TYPES, ONSET, DURATION, PATTERN, AGES, symptomsFor, summary, plainSummary, questions, regionTitle, linkText, dropFromLinks, say, ASKING } from './clinical.js';
 import { connections } from './connections.js';
 import { createPatient } from './patient.js';
-import { plainSpot, PART, plainTitle, plainWhere, plainWhat, plainNerve, plainPart } from './plain.js';
+import { plainSpot, PART, plainTitle, plainWhere, plainWhat, plainNerve, plainMuscles, plainPart } from './plain.js';
 import { layout, toCanvas, toPdf } from './sheet.js';
 
 const $ = id => document.getElementById(id), KEY = 'pinpoint-case', OE = 'https://www.openevidence.com/';
@@ -14,7 +14,7 @@ const blank = () => ({ sex: 'female', age: '', spots: [], active: 0, symptoms: [
 
 let state = blank(), marks = {}, viewer, undo = [], moving = false, patient;
 try { const s = JSON.parse(sessionStorage.getItem(KEY)); if (s?.spots) state = { ...blank(), ...s }; } catch { /* start fresh */ }
-const M = () => marks[state.sex], parts = () => viewer.body?.catalog.map(([name, layer]) => ({ name, layer })) || [];
+const M = () => marks[state.sex], parts = () => [...(viewer.body?.catalog || []).map(([name, layer]) => ({ name, layer })), ...(viewer.body?.muscleNames?.parts || []).map(name => ({ name, layer: 'muscles' }))];
 // The words of this page: medical, or everyday. Only what is shown changes; the case itself always keeps the medical words.
 const WORDS = 'pinpoint-words'; let words = 'medical'; try { if (sessionStorage.getItem(WORDS) === 'everyday') words = 'everyday'; } catch { /* medical */ }
 const plain = () => words === 'everyday', T = (medical, everyday) => plain() ? everyday : medical, titleOf = d => T(d.title, plainTitle(d)), notes = () => T(summary, plainSummary)(state);
@@ -25,9 +25,9 @@ let toastTimer; const toast = t => { $('toast').textContent = t; $('toast').clas
 function change(fn, keepText) { undo.push(JSON.stringify(state)); if (undo.length > 60) undo.shift(); fn(); if (!keepText) { state.questionEdit = null; state.summaryEdit = null; } save(); draw(); }
 
 /* ── spots ── */
-function makeSpot(h) { const d = describe(h.p, h.n, state.sex, M()); return { p: h.p, n: h.n, d, inside: viewer.beneath(h.p, h.n), types: [], severity: null, onset: '', duration: '', pattern: [], path: null, spread: null }; }
+function makeSpot(h) { const d = describe(h.p, h.n, state.sex, M()); return { p: h.p, n: h.n, d, inside: viewer.beneath(h.p, h.n), muscles: viewer.muscles(h.p, h.n), types: [], severity: null, onset: '', duration: '', pattern: [], path: null, spread: null }; }
 /** Mark a new spot, or move spot number `at` here. */
-function putSpot(h, at = null) { const s = makeSpot(h), o = state.spots[at]; if (o) Object.assign(o, { p: s.p, n: s.n, d: s.d, inside: s.inside, path: null, spread: null }); else state.spots.push(s); state.active = o ? at : state.spots.length - 1; prune(); }
+function putSpot(h, at = null) { const s = makeSpot(h), o = state.spots[at]; if (o) Object.assign(o, { p: s.p, n: s.n, d: s.d, inside: s.inside, muscles: s.muscles, path: null, spread: null }); else state.spots.push(s); state.active = o ? at : state.spots.length - 1; prune(); }
 function placeSpot(h) { change(() => { putSpot(h, moving ? state.active : null); moving = false; }); hint(); }
 function removeSpot(i) { state.spots.splice(i, 1); state.links = dropFromLinks(state.links, i); state.active = Math.max(0, Math.min(state.active, state.spots.length - 1)); prune(); }
 /** Drop symptoms that no longer belong to any marked region. */
@@ -61,7 +61,7 @@ async function setSex(sex, keep) {
   if (sex !== old && !keep) { if (state.spots.some(s => s.path)) toast('Spots moved to the other body. Draw the spread again.');
    change(() => { state.sex = sex;
     for (let i = state.spots.length - 1; i >= 0; i--) if (!marks[sex][state.spots[i].d.id]) removeSpot(i);
-    state.spots = state.spots.map(s => { const a = from[s.d.id][s.d.k], b = marks[sex][s.d.id][s.d.k], h = viewer.snap(s.p.map((v, i) => v - a[i] + b[i]), s.n), n = makeSpot(h); return { ...s, p: n.p, n: n.n, d: n.d, inside: n.inside, path: null, spread: null }; });
+    state.spots = state.spots.map(s => { const a = from[s.d.id][s.d.k], b = marks[sex][s.d.id][s.d.k], h = viewer.snap(s.p.map((v, i) => v - a[i] + b[i]), s.n), n = makeSpot(h); return { ...s, p: n.p, n: n.n, d: n.d, inside: n.inside, muscles: n.muscles, path: null, spread: null }; });
     state.active = Math.min(state.active, Math.max(0, state.spots.length - 1)); prune(); }); }
 }
 
@@ -69,13 +69,15 @@ async function setSex(sex, keep) {
 /** The switch between medical and everyday words. */
 const wordSwitch = () => `<div class="seg words" role="group" aria-label="Words">${[['everyday', 'Everyday'], ['medical', 'Medical']].map(([v, t]) => `<button data-words="${v}" aria-pressed="${words === v}">${t}</button>`).join('')}</div>`;
 function chooseWords(v) { words = v; try { sessionStorage.setItem(WORDS, v); } catch { /* private mode */ } stageWords(); draw(); $('panel').querySelector(`[data-words="${v}"]`)?.focus({ preventScroll: true }); }
-function stageWords() { for (const [v, m, e] of [['vessels', 'Vessels', 'Blood vessels'], ['derm', 'Dermatomes', 'Nerve areas']]) $('layer').querySelector(`[data-v=${v}]`).textContent = T(m, e); }
+function stageWords() { for (const [v, m, e] of [['vessels', 'Vessels', 'Blood vessels'], ['derm', 'Dermatomes', 'Nerve areas']]) $('layer').querySelector(`[data-v=${v}]`).textContent = T(m, e); $('about').textContent = T('Muscles above the hips: one man’s, reshaped.', 'The muscles above the hips come from one man, fitted to this body.'); }
 const chips = (name, all, on, cls = '') => `<div class="chips ${cls}" data-chips="${name}">${all.map(x => `<button aria-pressed="${on.includes(x)}" data-v="${esc(x)}">${esc(cap(T(x, say(x, name))))}</button>`).join('')}</div>`;
+/** What lies beneath, for spots marked before the detailed body had arrived. */
+function fill() { if (viewer?.body?.sex === state.sex) for (const s of state.spots) { s.inside ??= viewer.beneath(s.p, s.n); s.muscles ??= viewer.muscles(s.p, s.n); } }
 /** The facts about a spot. What lies beneath is filled in as soon as the detailed body has arrived. */
-function facts(s) { s.inside ??= viewer?.beneath(s.p, s.n) ?? null;
-  if (plain()) return `<dl id="facts"><dt>${s.d.over ? 'What is here' : 'What is nearby'}</dt><dd>${esc(cap(plainWhat(s.d)))}</dd>${s.inside?.length ? `<dt>Deeper in</dt><dd>${esc(s.inside.map(plainPart).join(', '))}</dd>` : ''}<dt>Feeling</dt><dd>${esc(cap(plainNerve(s.d.dermatome)))} (roughly)</dd>${s.spread ? `<dt>Spreads to</dt><dd>${esc(s.spread.d ? cap(plainTitle(s.spread.d)) : s.spread.title)}</dd>` : ''}</dl>`;
-  return `<dl id="facts"><dt>${s.d.over ? 'Structures here' : 'Structures nearby'}</dt><dd>${esc(cap(s.d.under))}</dd>${s.inside?.length ? `<dt>Beneath, in the model</dt><dd>${esc(s.inside.join(', '))}</dd>` : ''}<dt>Dermatome</dt><dd>${esc(s.d.dermatome)} (approximate)</dd>${s.spread ? `<dt>Spreads to</dt><dd>${esc(s.spread.title)} (${esc(s.spread.dermatome)})</dd>` : ''}</dl>`; }
-function onDetail() { const s = state.spots[state.active], el = $('facts'); if (s && el) { el.outerHTML = facts(s); save(); } }
+function facts(s) {
+  if (plain()) return `<dl id="facts"><dt>${s.d.over ? 'What is here' : 'What is nearby'}</dt><dd>${esc(cap(plainWhat(s.d)))}</dd>${s.muscles?.length ? `<dt>Muscles</dt><dd>${esc(cap(plainMuscles(s.muscles)))} (from the skin inwards, roughly)</dd>` : ''}${s.inside?.length ? `<dt>Deeper in</dt><dd>${esc(s.inside.map(plainPart).join(', '))}</dd>` : ''}<dt>Feeling</dt><dd>${esc(cap(plainNerve(s.d.dermatome)))} (roughly)</dd>${s.spread ? `<dt>Spreads to</dt><dd>${esc(s.spread.d ? cap(plainTitle(s.spread.d)) : s.spread.title)}</dd>` : ''}</dl>`;
+  return `<dl id="facts"><dt>${s.d.over ? 'Structures here' : 'Structures nearby'}</dt><dd>${esc(cap(s.d.under))}</dd>${s.muscles?.length ? `<dt>Muscles here</dt><dd>${esc(cap(s.muscles.join(', ')))} (outermost first, approximate)</dd>` : ''}${s.inside?.length ? `<dt>Beneath, in the model</dt><dd>${esc(s.inside.join(', '))}</dd>` : ''}<dt>Dermatome</dt><dd>${esc(s.d.dermatome)} (approximate)</dd>${s.spread ? `<dt>Spreads to</dt><dd>${esc(s.spread.title)} (${esc(s.spread.dermatome)})</dd>` : ''}</dl>`; }
+function onDetail() { fill(); save(); const s = state.spots[state.active], el = $('facts'), t = $('summary'); if (s && el) el.outerHTML = facts(s); if (t && state.summaryEdit === null) t.value = notes(); if (box.value) results(); }
 const nums = a => a.map(i => i + 1).join(', ').replace(/, (\d+)$/, ' and $1');
 /** What several spots could have in common, for the clinician. Urgent ones go above everything else. */
 function together(found) {
@@ -85,6 +87,7 @@ function together(found) {
 let rung = ''; // read out only when the warnings change, not on every tap
 function alarms(found) { const now = found.filter(x => x.urgent), ids = now.map(x => x.id + x.spots).join(), fresh = ids !== rung; rung = ids; return now.map(x => `<p class="warn alarm" tabindex="-1"${fresh ? ' role="alert"' : ''}><b>Spots ${nums(x.spots)}. Consider: ${esc(T(x.title, x.plain[0]))}.</b> ${esc(T(x.why, x.plain[1]))} ${T('Consider urgent assessment before looking anything up.', 'Consider getting this checked urgently, before looking anything up.')}</p>`).join(''); }
 function draw() {
+  fill();
   viewer?.drawMarks(state.spots, state.active); if (patient?.on) { patient.draw(); return; } const el = $('panel'), top = el.scrollTop, s = state.spots[state.active];
   if (!s) {
     el.innerHTML = `${wordSwitch()}<h2>Where does it hurt?</h2><p class="lead">Tap the body, search, or choose a part.</p><div class="parts">${REGIONS.map(r => `<button data-region="${r}">${esc(T(regionTitle(r), PART[r]))}</button>`).join('')}</div>
@@ -117,7 +120,7 @@ function draw() {
     <div class="row end"><button class="btn" data-act="new">Start over</button></div><p class="note credit">${CREDIT}</p>`;
   el.scrollTop = top;
 }
-const CREDIT = 'Test version, not reviewed by a clinician. Not for patient care. For describing and looking up pain, not for diagnosis. Body models: Human Reference Atlas, <a href="https://humanatlas.io" target="_blank" rel="noopener noreferrer">HuBMAP</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, simplified.';
+const CREDIT = 'Test version, not reviewed by a clinician. Not for patient care. For describing and looking up pain, not for diagnosis. Body models: Human Reference Atlas, <a href="https://humanatlas.io" target="_blank" rel="noopener noreferrer">HuBMAP</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, simplified. Muscles of the head, trunk and arms: BodyParts3D, © The Database Center for Life Science licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC Attribution 4.0 International</a>, changed. Muscles of the hips and legs: Andreassen, T. E., Hume, D. R., Hamilton, L. D., Walker, K. E., Higinbotham, S. E., &amp; Shelburne, K. B. “Three-dimensional lower extremity musculoskeletal geometry of the Visible Human Female and Male.” Scientific Data, 2022. doi: <a href="https://doi.org/10.1038/s41597-022-01905-2" target="_blank" rel="noopener noreferrer">10.1038/s41597-022-01905-2</a>, CC BY 4.0, changed.';
 function copy(text, ok) {
   // The older way first: it runs inside the click, so it also works where the clipboard API is blocked.
   const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.append(t); t.select(); let done = false; try { done = document.execCommand('copy'); } catch { /* try the new way */ } t.remove();
@@ -128,8 +131,8 @@ function copy(text, ok) {
 function sheet(onePage) {
   const views = [{ dir: DIRS.front, w: 496, h: 680, label: 'Front' }, { dir: DIRS.back, w: 496, h: 680, label: 'Back' }, ...state.spots.map((s, i) => ({ center: s.p, dist: LOOK[s.d.region][0] * .95, dir: Math.abs(s.n[1]) > .8 ? [s.n[0], s.n[1], .4] : [s.n[0], s.n[1] * .3, s.n[2]], w: 496, h: 680, label: `${i + 1}. ${titleOf(s.d)}` }))];
   const shots = viewer.shoot(views).map((canvas, i) => ({ canvas, label: views[i].label, w: 124, h: 170 })), body = $('summary')?.value ?? notes();
-  return layout({ title: 'Pain location', date: new Date().toLocaleString([], { dateStyle: 'long', timeStyle: 'short' }), views: shots, footer: 'Made with Pinpoint. Positions are measured on a reference body and are approximate. Models: Human Reference Atlas, HuBMAP, CC BY 4.0, simplified.',
-    sections: [{ head: 'Summary', body }, { head: T('Structures', 'What is there'), body: state.spots.map((s, i) => T(`${i + 1}. ${s.d.title}: ${s.d.under}. Dermatome ${s.d.dermatome} (approximate).`, `${i + 1}. ${plainTitle(s.d)}: ${plainWhat(s.d)}. ${cap(plainNerve(s.d.dermatome))} (roughly).`)).join('\n') }, { head: 'Question for OpenEvidence (openevidence.com)', body: $('question')?.value ?? '' }] }, onePage);
+  return layout({ title: 'Pain location', date: new Date().toLocaleString([], { dateStyle: 'long', timeStyle: 'short' }), views: shots, footer: 'Made with Pinpoint. Positions are measured on a reference body and are approximate. Models: Human Reference Atlas, HuBMAP, CC BY 4.0, simplified. Muscles of the head, trunk and arms: BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International (creativecommons.org/licenses/by/4.0), changed. Muscles of the hips and legs: Andreassen et al., Scientific Data 2022, doi.org/10.1038/s41597-022-01905-2, CC BY 4.0, changed.',
+    sections: [{ head: 'Summary', body }, { head: T('Structures', 'What is there'), body: state.spots.map((s, i) => T(`${i + 1}. ${s.d.title}: ${s.d.under}. ${s.muscles?.length ? `Muscles in the model, outermost first: ${s.muscles.join(', ')}. ` : ''}Dermatome ${s.d.dermatome} (approximate).`, `${i + 1}. ${plainTitle(s.d)}: ${plainWhat(s.d)}. ${s.muscles?.length ? `Muscles in the model, from the skin inwards: ${plainMuscles(s.muscles)}. ` : ''}${cap(plainNerve(s.d.dermatome))} (roughly).`)).join('\n') }, { head: 'Question for OpenEvidence (openevidence.com)', body: $('question')?.value ?? '' }] }, onePage);
 }
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 const stamp = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -162,7 +165,7 @@ $('panel').addEventListener('input', e => { if (e.target.id === 'summary') { sta
 /* ── search ── */
 let found = [], pick = -1; const box = $('search'), res = $('results');
 function results() { found = search(box.value, state.sex, parts(), plain(), plainPart); pick = found.length ? 0 : -1; res.hidden = !box.value.trim(); box.setAttribute('aria-expanded', !res.hidden); res.innerHTML = found.length ? found.map((f, i) => `<li role="option" id="r${i}" aria-selected="${i === pick}" data-i="${i}"><span>${esc(f.text)}</span><small>${f.kind === 'spot' ? 'Mark' : 'Show'}</small></li>`).join('') : '<li class="none">Nothing found. Try a simpler word, like “knee”.</li>'; }
-function choose(i) { const f = found[i]; if (!f) return; box.value = ''; res.hidden = true; box.blur(); if (f.kind === 'spot') { moving = false; markLandmark(f.id, f.k); } else chooseLayer({ organs: 'organs', arteries: 'vessels', veins: 'vessels' }[f.layer] || 'bones').then(ok => { if (!ok) return; viewer.highlight(f.name); toast(`${f.text} is highlighted.`); setTimeout(hint, 30); }); }
+function choose(i) { const f = found[i]; if (!f) return; box.value = ''; res.hidden = true; box.blur(); if (f.kind === 'spot') { moving = false; markLandmark(f.id, f.k); } else chooseLayer({ muscles: 'muscles', organs: 'organs', arteries: 'vessels', veins: 'vessels' }[f.layer] || 'bones').then(ok => { if (!ok) return; viewer.highlight(f.name); toast(`${f.text} is highlighted.`); setTimeout(hint, 30); }); }
 box.addEventListener('input', results); box.addEventListener('focus', () => { if (box.value) results(); }); box.addEventListener('blur', () => setTimeout(() => { res.hidden = true; }, 150));
 box.addEventListener('keydown', e => { if (e.key === 'Escape') { box.value = ''; res.hidden = true; } if (e.key === 'Enter') choose(pick); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); pick = (pick + (e.key === 'ArrowDown' ? 1 : -1) + found.length) % (found.length || 1); [...res.children].forEach((li, i) => li.setAttribute('aria-selected', i === pick)); box.setAttribute('aria-activedescendant', `r${pick}`); } });
 res.addEventListener('pointerdown', e => { const li = e.target.closest('[data-i]'); if (li) { e.preventDefault(); choose(+li.dataset.i); } });
@@ -170,9 +173,9 @@ res.addEventListener('pointerdown', e => { const li = e.target.closest('[data-i]
 /* ── start ── */
 /** Show a layer, fetching its models the first time. Resolves to true once it is on screen. */
 async function chooseLayer(l) {
-  press('layer', l); const wait = !viewer.has(l), body = viewer.body; if (wait) hint(`Loading the ${l}…`);
+  $('about').hidden = true; press('layer', l); const wait = !viewer.has(l), body = viewer.body; if (wait) hint(`Loading the ${l}…`);
   try { await viewer.setLayer(l); } catch { if (viewer.layer === l && viewer.body === body) { viewer.setLayer('skin'); press('layer', 'skin'); hint(); toast(`The ${l} couldn’t be loaded. Check the connection and try again.`); } return false; }
-  if (viewer.layer !== l || viewer.body !== body) return false; if (wait) hint(); return true;
+  if (viewer.layer !== l || viewer.body !== body) return false; $('about').hidden = l !== 'muscles'; if (wait) hint(); return true;
 }
 $('layer').addEventListener('click', e => { if (e.target.dataset.v) chooseLayer(e.target.dataset.v); });
 $('turn').addEventListener('click', e => { if (e.target.dataset.v) viewer.turn(DIRS[e.target.dataset.v]); });
