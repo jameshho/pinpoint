@@ -43,11 +43,26 @@ export function painText(s) {
   if (s.spread) t += `; it spreads to the area ${s.spread.where}`;
   return t;
 }
+const NTH = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+/** What the patient answered about several places belonging together. links: {travel, start}, each null or {a: 'yes' | 'no' | 'unsure', s: [the spots it is about]}. */
+export function linkText(c, inWords) {
+  const l = c.links, bits = []; if (!l || c.spots.length < 2) return '';
+  const name = i => inWords ? `the ${NTH[i] || i + 1}` : i + 1, which = q => q.s.length < 2 ? 'some of the marked areas' : `${inWords ? '' : 'areas '}${list(q.s.map(name))}${inWords ? ' area' : ''}`;
+  const say = (q, yes, no, unsure) => { if (q) bits.push(q.a === 'yes' ? yes(which(q)) : q.a === 'no' ? no(which(q)) : unsure(which(q))); };
+  say(l.travel, w => `the pain travels between ${w}`, w => `the pain does not travel between ${w}`, w => `it is unclear whether the pain travels between ${w}`);
+  say(l.start, w => `the pain in ${w} started at the same time`, w => `the pain in ${w} did not start at the same time`, w => `it is unclear whether the pain in ${w} started at the same time`);
+  return bits.length ? `The patient reports that ${bits.join(' and that ')}.` : '';
+}
+/** Keep the answers pointing at the right spots after one is taken away. */
+export function dropFromLinks(links, i) {
+  const fix = q => { if (!q) return null; const s = q.s.filter(x => x !== i).map(x => x > i ? x - 1 : x); return q.s.length >= 2 && s.length < 2 ? null : { ...q, s }; };
+  return { travel: fix(links.travel), start: fix(links.start) };
+}
 export function summary(c) {
   if (!c.spots.length) return '';
   const lines = c.spots.map((s, i) => `${c.spots.length > 1 ? `${i + 1}. ` : ''}${cap(painText(s))}.`);
   const head = `${cap(person(c))}.`, sym = c.symptoms.length ? `Associated symptoms: ${list(c.symptoms)}.` : '', fl = c.flags.length ? `Red flags reported: ${list(c.flags)}.` : '';
-  return [head, ...lines, sym, fl].filter(Boolean).join('\n');
+  return [head, ...lines, linkText(c), sym, fl].filter(Boolean).join('\n');
 }
 
 // Named decision tools worth asking about, by region.
@@ -61,7 +76,7 @@ const TOOLS = {
 export function questions(c) {
   if (!c.spots.length) return [];
   const pains = c.spots.map(painText), extra = [...c.symptoms, ...c.flags], who = `a ${person(c)} with ${pains.join('; and with ')}`.replace(/^a (a|e|i|o|u)/, 'an $1');
-  const feat = extra.length ? ` Associated features: ${list(extra)}.` : '';
+  const told = linkText(c, true), feat = `${told ? ` ${told}` : ''}${extra.length ? ` Associated features: ${list(extra)}.` : ''}`;
   const q = [['Causes', `What is the differential diagnosis for ${who}?${feat} Please rank by likelihood and list the diagnoses that must not be missed.`], ['Examination', `Which history questions and physical examination tests best narrow the diagnosis in ${who}?${feat}`]];
   const seen = new Set(); for (const s of c.spots) { const t = TOOLS[s.d.region]; if (t && !seen.has(t[0])) { seen.add(t[0]); q.push([t[0], `${t[1]} in ${who}?${feat}`]); } }
   q.push(['Tests', `What imaging and laboratory tests are recommended for ${who}?${feat}`], ['Treatment', `What is the evidence-based first-line management for ${who}, and when should they be referred?${feat}`]);

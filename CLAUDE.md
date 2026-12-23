@@ -4,9 +4,14 @@ Static web app (no build step, no server code) meant to go online, so it is **no
 Dev server: `pinpoint` in `.claude/launch.json`, port 8174. Tests: `node --test tests/`.
 
 - `js/landmarks.js`: the clinical landmarks and where they sit on each body. `js/anatomy.js`: point → words, dermatome, search. `js/clinical.js`: pain words,
-  symptoms, red flags, summary and questions. `js/viewer.js`: the 3D stage. `js/sheet.js`: PNG and PDF export. `js/app.js`: the page.
-- After changing `js/landmarks.js`, run `node tools/build-landmarks.mjs` (writes `models/landmarks.json`), then the tests.
-- `models/*.bin` come from `node --max-old-space-size=8000 tools/build-models.mjs`, which needs the original GLBs in `models-src/` (not in git):
+  symptoms, red flags, summary and questions. `js/connections.js`: what several spots could have in common (clinician only; each rule names its basis).
+  `js/patient.js`: the patient's simple mode, `js/plain.js`: its everyday words. `js/viewer.js`: the 3D stage. `js/model.js`: fetches the models, `js/mesh.js`: unpacks them. `js/sheet.js`: PNG and PDF export. `js/app.js`: the page.
+- After changing `js/landmarks.js`, add its everyday name to `js/plain.js`, run `node tools/build-landmarks.mjs` (writes `models/landmarks.json`), then the tests.
+- Each body is cut into `models/{sex}-simple.bin` (light skin plus the list of parts), `-detail`, `-beneath`, `-bones`, `-organs`, `-heart` and `-vessels`. Only the first is needed
+  for a tap. Every tap is measured on the simple skin (`body.touch`), also after the detailed one is shown, so a place never changes its wording. Keep it that way.
+- `-beneath.bin` holds the names of what lies under each corner of the detailed skin: run `node tools/build-beneath.mjs` (about 40 s) after rebuilding the models or moving landmarks.
+- The patient's screen never shows clinical or alarming text: `js/patient.js` must not import `clinical.js` or `connections.js` (a test checks). While it is on, the clinician's panel is emptied.
+- The model files come from `node --max-old-space-size=8000 tools/build-models.mjs`, which needs the original GLBs in `models-src/` (not in git):
   `https://cdn.humanatlas.io/digital-objects/ref-organ/united-{female,male}/v1.5/assets/3d-vh-{f,m}-united.glb`, saved as `female.glb` and `male.glb`.
 - `tools/views.html?sex=male&view=front&c=x,y&h=height&m=1` shows a flat view with a coordinate grid and the landmarks, for placing new ones.
 - Coordinates: metres, +x is the patient's left, +y up, +z front. The female body has six lumbar vertebrae, so her lumbosacral junction is at L6.

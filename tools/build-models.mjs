@@ -1,9 +1,11 @@
-// Turns the two Human Reference Atlas bodies in models-src/ into small web files in models/.
-// Each file: uint32 header length, JSON header, then per part uint16 positions (padded to 4) and uint32 indices.
+// Turns the two Human Reference Atlas bodies in models-src/ into small web files in models/, cut into parts that load when needed:
+// {sex}-simple.bin (light skin and the list of parts), -detail.bin (full skin), -bones.bin, -organs.bin, -heart.bin and -vessels.bin. js/mesh.js reads them.
 // Usage: node --max-old-space-size=8000 tools/build-models.mjs
 import fs from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { MeshoptSimplifier as MS } from 'three/addons/libs/meshopt_simplifier.module.js';
 import { readGlb } from './glb.mjs';
+import { pack } from './pack.mjs';
 await MS.ready;
 
 const SKIP = /spongy|mammary|muscles_of_eye|muscles_of_larynx|nerves_of_eye|placenta|lymph_node|renal_column|pyramid|papilla|calyx|calyces|hilum_of_kidney|outer_cortex|valve|sphincter|ampulla_of_hep|hepatopancreatic|prostatic_utricle|seminal_colliculus|prostate_duct|ejaculatory|ureteral_orifice|_os$|ostium|abdominal_ostium|ophthalmic|opthalmic|retinal|ciliary|segment_R|cartilage_of_the|_basal|apical_bronchus|lingula|anterior_bronchus|posterior_bronchus|superior_bronchus|lateral_bronchus|medial_bronchus|bronchus$(?<!main_bronchus)|condyl|perichond|enthesis|fossa|trochlear|patellar_surface|uterovesical|broad_ligament|mesosalpinx|mesovarium|cardinal_lig|uterosacral|suspensory|round_lig|ovarian_lig|cystic_artery|cystic_vein/;
@@ -87,25 +89,30 @@ function weld(pos, idx, grid = 2e4) {
 const BUDGET = { skin: [170000, .0005], organs: [9000, .004], bones: [5000, .004], joints: [1400, .006], arteries: [1100, .008], veins: [1100, .008], nerves: [2500, .006] };
 const MORE = { Brain: 26000, Liver: 9000, Heart: 16000, Jejunum: 12000, Ileum: 12000 };
 
+// Which file each layer goes in. The simple skin comes first; the rest is fetched when it is needed. The heart is in the organs and the vessels view.
+const FILE = { skin: 'detail', bones: 'bones', joints: 'bones', nerves: 'bones', organs: 'organs', arteries: 'vessels', veins: 'vessels' }, fileOf = g => g.name === 'Heart' ? 'heart' : FILE[g.layer];
+const SIMPLE = 24000; // triangles in the simple skin: within 0.3 mm of the detailed one
+/** Keep only the vertices in use, in the order the triangles first use them. */
+function compact(pos, idx) { const used = new Map(), P = [], I = new Uint32Array(idx.length); idx.forEach((v, i) => { let j = used.get(v); if (j === undefined) { j = used.size; used.set(v, j); P.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); } I[i] = j; }); return { pos: new Float32Array(P), idx: I }; }
+
 fs.mkdirSync('models', { recursive: true });
 for (const sex of ['male', 'female']) {
   const glb = readGlb(`models-src/${sex}.glb`), groups = new Map();
   for (const node of glb.nodes) { const c = classify(node); if (!c) continue; const k = c.join('|'); if (!groups.has(k)) groups.set(k, { layer: c[0], name: c[1], pos: [], idx: [] });
     const g = groups.get(k), { pos, idx } = glb.geometry(node), base = g.pos.length / 3; for (const v of pos) g.pos.push(v); for (const i of idx) g.idx.push(base + i); }
-  const parts = [], chunks = []; let off = 0, total = 0;
+  const files = { simple: [], detail: [], bones: [], organs: [], heart: [], vessels: [] }, catalog = []; let total = 0;
   for (const g of [...groups.values()].sort((a, b) => a.layer.localeCompare(b.layer) || a.name.localeCompare(b.name))) {
     let { pos, idx } = weld(g.pos, g.idx); const [cap, err] = BUDGET[g.layer], target = Math.min(idx.length, (MORE[g.name] || cap) * 3);
     if (target < idx.length) idx = MS.simplify(idx, pos, 3, Math.floor(target / 3) * 3, err)[0];
-    const used = new Map(), P = [], I = new Uint32Array(idx.length); idx.forEach((v, i) => { let j = used.get(v); if (j === undefined) { j = used.size; used.set(v, j); P.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); } I[i] = j; });
-    if (!I.length) continue;
-    const min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9]; P.forEach((v, i) => { min[i % 3] = Math.min(min[i % 3], v); max[i % 3] = Math.max(max[i % 3], v); });
-    const Q = new Uint16Array(P.length); P.forEach((v, i) => { const a = i % 3; Q[i] = Math.round((v - min[a]) / ((max[a] - min[a]) || 1) * 65535); });
-    const n = P.length / 3, small = n < 65536, idxArr = small ? new Uint16Array(I) : I;
-    const pb = Buffer.from(Q.buffer), pad = b => Buffer.concat([b, Buffer.alloc((4 - b.length % 4) % 4)]), ib = Buffer.from(idxArr.buffer), a = pad(pb), b = pad(ib);
-    parts.push({ layer: g.layer, name: g.name, min: min.map(v => +v.toFixed(5)), max: max.map(v => +v.toFixed(5)), pos: off, n, idx: off + a.length, count: I.length, wide: !small }); chunks.push(a, b); off += a.length + b.length; total += I.length / 3;
+    const part = compact(pos, idx); if (!part.idx.length) continue;
+    const min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9]; part.pos.forEach((v, i) => { min[i % 3] = Math.min(min[i % 3], v); max[i % 3] = Math.max(max[i % 3], v); });
+    const box = { layer: g.layer, name: g.name, min: min.map(v => +v.toFixed(5)), max: max.map(v => +v.toFixed(5)) }; total += part.idx.length / 3;
+    // Rounded to the file's grid first, so the simple skin's corners are exactly corners of the detailed one.
+    part.pos = part.pos.map((v, i) => { const a = i % 3; return box.min[a] + Math.round((v - min[a]) / ((max[a] - min[a]) || 1) * 65535) / 65535 * (box.max[a] - box.min[a]); });
+    files[fileOf(g)].push({ ...box, ...part }); if (g.layer !== 'skin') catalog.push([g.name, g.layer, fileOf(g)]);
+    else files.simple.push({ ...box, ...compact(part.pos, MS.simplify(part.idx, part.pos, 3, SIMPLE * 3, .01)[0]) });
   }
-  const head = Buffer.from(JSON.stringify({ sex, parts })), padded = Buffer.concat([head, Buffer.alloc((4 - head.length % 4) % 4, 32)]), len = Buffer.alloc(4); len.writeUInt32LE(padded.length);
-  fs.writeFileSync(`models/${sex}.bin`, Buffer.concat([len, padded, ...chunks]));
-  console.log(sex, parts.length, 'parts', Math.round(total), 'triangles', (fs.statSync(`models/${sex}.bin`).size / 1e6).toFixed(1), 'MB'); 
-  for (const l of Object.keys(BUDGET)) console.log(' ', l, parts.filter(p => p.layer === l).map(p => p.name).join(', '));
+  console.log(sex, catalog.length + 1, 'parts', Math.round(total), 'triangles');
+  for (const f in files) { const b = pack({ sex, ...(f === 'simple' ? { catalog } : {}) }, files[f]); fs.writeFileSync(`models/${sex}-${f}.bin`, b); console.log(' ', f, (b.length / 1e3).toFixed(0), 'KB,', (gzipSync(b).length / 1e3).toFixed(0), 'KB zipped'); }
+  for (const l of Object.keys(BUDGET)) console.log(' ', l, catalog.filter(p => p[1] === l).map(p => p[0]).join(', '));
 }

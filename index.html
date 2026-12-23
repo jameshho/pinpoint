@@ -7,15 +7,33 @@
 <meta name="description" content="Tap where it hurts on a 3D body and get the clinical wording for that spot.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23d62839' fill-opacity='.25'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23d62839'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
+<link rel="preload" as="fetch" crossorigin href="models/landmarks.json">
+<script>{ let sex = 'female'; try { sex = JSON.parse(sessionStorage.getItem('pinpoint-case')).sex; } catch { /* a new case */ } const l = document.createElement('link'); Object.assign(l, { rel: 'preload', as: 'fetch', crossOrigin: '', href: `models/${sex}-simple.bin` }); document.head.append(l); }</script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<link rel="modulepreload" href="vendor/three.core.js">
+<link rel="modulepreload" href="vendor/three.module.js">
+<link rel="modulepreload" href="vendor/OrbitControls.js">
+<link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="js/viewer.js">
+<link rel="modulepreload" href="js/model.js">
+<link rel="modulepreload" href="js/mesh.js">
+<link rel="modulepreload" href="js/anatomy.js">
+<link rel="modulepreload" href="js/landmarks.js">
+<link rel="modulepreload" href="js/clinical.js">
+<link rel="modulepreload" href="js/connections.js">
+<link rel="modulepreload" href="js/patient.js">
+<link rel="modulepreload" href="js/plain.js">
+<link rel="modulepreload" href="js/sheet.js">
 </head>
 <body>
 <main class="app">
+  <header class="phead" id="phead" hidden></header>
   <section class="stage" aria-label="3D body">
     <header class="bar">
       <h1>Pinpoint</h1>
       <div class="search"><input id="search" type="search" placeholder="Search a body part" autocomplete="off" aria-label="Search a body part" role="combobox" aria-expanded="false" aria-controls="results"><ul id="results" role="listbox" hidden></ul></div>
       <div class="seg" id="sex" role="group" aria-label="Body"><button data-v="female">Female</button><button data-v="male">Male</button></div>
+      <button class="btn" id="hand">Hand to patient</button>
     </header>
     <div class="canvas" id="canvas">
       <p class="hint" id="hint" role="status"></p>
@@ -28,8 +46,10 @@
       <div class="seg" id="turn" role="group" aria-label="View from"><button data-v="front">Front</button><button data-v="back">Back</button><button data-v="right">Right</button><button data-v="left">Left</button></div>
       <div class="seg" id="layer" role="group" aria-label="Layer"><button data-v="skin">Skin</button><button data-v="bones">Bones</button><button data-v="organs">Organs</button><button data-v="vessels">Vessels</button><button data-v="derm">Dermatomes</button></div>
     </footer>
+    <footer class="ptools" id="ptools"><button class="big" data-v="turn">Turn around</button><button class="big" data-v="whole">Whole body</button></footer>
   </section>
-  <aside class="panel" id="panel" aria-label="Details"></aside>
+  <aside class="panel" id="panel" aria-label="Details" tabindex="-1"></aside>
+  <section class="pbody" id="pbody" aria-label="Your answers" hidden></section>
 </main>
 <div class="toast" id="toast" role="status"></div>
 <script type="module" src="js/app.js"></script>

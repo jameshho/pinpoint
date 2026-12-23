@@ -4,6 +4,17 @@ A web page for showing where it hurts. Rotate a real 3D body (female or male), t
 the exact spot, and it writes the clinical wording for that place. Add the type of pain, symptoms and where it spreads,
 then copy a summary, save an image or PDF, or copy a ready-made question and open OpenEvidence.
 
+**Hand to patient** turns the page into three big steps in everyday words: tap where it hurts, pick how it feels, how bad is it.
+A patient can mark several places and say whether the pain travels between them and whether they started together. "Hand back" leads to
+a neutral page, and from there the clinician opens the clinical wording. There is a list to choose from instead of tapping, for keyboards and screen readers.
+
+**When several spots are marked**, the clinician (never the patient's screen) also sees what they could have in common: a recognised referral pattern,
+a nerve root or dermatome, neighbouring structures, or only the same side. Patterns that can be urgent are at the top. They are things to consider, not a diagnosis,
+and they stay out of the copied summary and question. Every rule and its basis is in `js/connections.js`.
+
+**Loading:** a light body comes first and can be tapped straight away; the detailed skin replaces it a moment later, and bones, organs and vessels are
+fetched when chosen. On a 5 Mbit/s line the first tap is possible after about 1.2 seconds (it was 11.2).
+
 **Live page:** https://jameshho.github.io/pinpoint/ (GitHub Pages, from the `main` branch; pushing to `main` updates it).
 The repository is public.
 **On this Mac:** `python3 tools/serve.py` and open http://localhost:8174.
@@ -15,7 +26,8 @@ The repository is public.
 - The models have no muscles (apart from the rectus femoris), skull, ribs, arm, hand or foot bones, and no stomach. The wording for those areas comes from
   the landmark list instead. Toes are not separated.
 - Dermatomes and distances are approximate: the map follows the ASIA key points, and distances are measured on the reference body.
-- It has not been reviewed by a clinician.
+- The connections between spots are a short list of taught patterns. Finding nothing doesn't mean the pains are unrelated, and a drawn spread isn't used.
+- It has not been reviewed by a clinician. That includes the everyday words and the connection rules.
 
 ## Credits
 
