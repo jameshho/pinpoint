@@ -89,7 +89,7 @@ function draw() {
     <div class="row end"><button class="btn" data-act="new">Start over</button></div><p class="note credit">${CREDIT}</p>`;
   el.scrollTop = top;
 }
-const CREDIT = 'For describing and looking up pain, not for diagnosis. Body models: Human Reference Atlas, <a href="https://humanatlas.io" target="_blank" rel="noopener noreferrer">HuBMAP</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, simplified.';
+const CREDIT = 'Test version, not reviewed by a clinician. Not for patient care. For describing and looking up pain, not for diagnosis. Body models: Human Reference Atlas, <a href="https://humanatlas.io" target="_blank" rel="noopener noreferrer">HuBMAP</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, simplified.';
 function copy(text, ok) {
   // The older way first: it runs inside the click, so it also works where the clipboard API is blocked.
   const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.append(t); t.select(); let done = false; try { done = document.execCommand('copy'); } catch { /* try the new way */ } t.remove();
