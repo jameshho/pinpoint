@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Model views (development)</title><style>body{margin:0;background:#eef2f6;font:11px sans-serif}canvas{display:block}b{position:absolute;color:#c00;font-weight:400}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+<script type="module">
+// ?sex=male&view=front&c=x,y&h=height&hide=skin : flat view with a coordinate grid, for placing landmarks.
+import * as THREE from 'three'; import {loadBody} from '../js/model.js';
+const q=new URLSearchParams(location.search),sexes=(q.get('sex')||'male,female').split(','),views=(q.get('view')||'front').split(','),[cx,cy]=(q.get('c')||'0,0').split(',').map(Number),H=+(q.get('h')||1.9),hide=(q.get('hide')||'').split(',');
+const N=sexes.length*views.length,W=innerWidth/N,r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(devicePixelRatio);r.setSize(innerWidth,innerHeight);r.setClearColor(0xeef2f6);r.setScissorTest(true);document.body.append(r.domElement);
+const col={skin:0xe2b9a2,organs:0xc4736b,bones:0xf0e8d6,joints:0x7fb8c9,arteries:0xc62f35,veins:0x4668b0,nerves:0xe0b530};let k=0;
+for(const s of sexes){const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xffffff,0x8899aa,1.6));const d=new THREE.DirectionalLight(0xffffff,2.2);sc.add(d,d.target);
+for(const p of await loadBody(s))if(!hide.includes(p.layer))sc.add(new THREE.Mesh(p.geometry,new THREE.MeshStandardMaterial({color:col[p.layer],roughness:.75,side:2})));
+if(q.get('m')){const L=(await(await fetch('../models/landmarks.json')).json())[s];for(const id in L)for(const k in L[id]){const m=new THREE.Mesh(new THREE.SphereGeometry(H*.005),new THREE.MeshBasicMaterial({color:k=='L'?0x1060ff:k=='R'?0xe00020:0x109040}));m.position.set(...L[id][k].slice(0,3));sc.add(m);}}
+for(const v of views){const w=H*W/innerHeight,c=new THREE.OrthographicCamera(-w/2,w/2,H/2,-H/2,.01,10);const dir={front:[0,0,1],back:[0,0,-1],left:[1,0,0],right:[-1,0,0],top:[0,1,0],bottom:[0,-1,0]}[v];
+const tgt={front:[cx,cy,0],back:[-cx*-1,cy,0],left:[0,cy,cx],right:[0,cy,cx],top:[cx,0,cy],bottom:[cx,0,cy]}[v];c.up.set(0,1,0);if(v=='top')c.up.set(0,0,1);if(v=='bottom')c.up.set(0,0,1);
+c.position.set(tgt[0]+dir[0]*3,tgt[1]+dir[1]*3,tgt[2]+dir[2]*3);c.lookAt(...tgt);d.position.set(dir[0]*3+tgt[0]+1,dir[1]*3+tgt[1]+1.5,dir[2]*3+tgt[2]+1);d.target.position.set(...tgt);
+r.setViewport(k*W,0,W,innerHeight);r.setScissor(k*W,0,W,innerHeight);r.render(sc,c);
+const step=H>1?.1:H>.5?.05:.02,sx={front:1,back:-1,left:-1,right:1,top:-1,bottom:1}[v];
+for(let i=-40;i<=40;i++){const X=Math.round(cx/step)*step+i*step,Y=Math.round(cy/step)*step+i*step,px=k*W+W/2+sx*(X-cx)/w*W,py=innerHeight/2-(Y-cy)/H*innerHeight;
+if(px>k*W&&px<k*W+W-10){const e=document.createElement('b');e.textContent=X.toFixed(2);e.style.cssText=`left:${px}px;top:0;border-left:1px solid #c003;height:100vh`;document.body.append(e);}
+if(py>0&&py<innerHeight){const e=document.createElement('b');e.textContent=Y.toFixed(2);e.style.cssText=`left:${k*W}px;top:${py}px;border-top:1px solid #c003;width:${W}px`;document.body.append(e);}}k++;}}
+document.title='ready';
+</script>
