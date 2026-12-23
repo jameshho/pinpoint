@@ -12,7 +12,11 @@ a neutral page, and from there the clinician opens the clinical wording. There i
 a nerve root or dermatome, neighbouring structures, or only the same side. Patterns that can be urgent are at the top. They are things to consider, not a diagnosis,
 and they stay out of the copied summary and question. Every rule and its basis is in `js/connections.js`.
 
-**Loading:** a light body comes first and can be tapped straight away; the detailed skin replaces it a moment later, and bones, organs and vessels are
+**Muscles** are a layer of their own. A tap also says which muscles lie there, outermost first, and the search finds muscles by name (also "hamstrings" or "rotator cuff").
+The muscles of the head, trunk and arms are one man's (BodyParts3D), reshaped to fit each body, so on the female body they are a man's muscles too. The hips, thighs and calves
+come from scans of the same two people as the bodies. Where the fit isn't sure enough, no muscle is named: nothing is better than a wrong name.
+
+**Loading:** a light body comes first and can be tapped straight away; the detailed skin replaces it a moment later, and muscles, bones, organs and vessels are
 fetched when chosen. On a 5 Mbit/s line the first tap is possible after about 1.2 seconds (it was 11.2).
 
 **Live page:** https://jameshho.github.io/pinpoint/ (GitHub Pages, from the `main` branch; pushing to `main` updates it).
@@ -23,7 +27,10 @@ The repository is public.
 
 - OpenEvidence has no way to receive a question through a link (checked 23 December 2026), so the question is copied for pasting.
   Showing its answers inside the page would need their paid API.
-- The models have no muscles (apart from the rectus femoris), skull, ribs, arm, hand or foot bones, and no stomach. The wording for those areas comes from
+- Muscles are approximate. None are named at the bony points of the elbow and most of the wrist's edges, at the medial thigh landmark, in part of the armpit, and in part of the
+  chest under the breast, because the fit disagreed with what is known to be there. The feet have no muscles, nor is there a fibularis brevis. The supraspinatus tendon is missing from
+  the names at the shoulder, and the hamstring origin at the sit bone.
+- The models have no skull, ribs, arm, hand or foot bones, and no stomach. The wording for those areas comes from
   the landmark list instead. Toes are not separated.
 - Dermatomes and distances are approximate: the map follows the ASIA key points, and distances are measured on the reference body.
 - The connections between spots are a short list of taught patterns. Finding nothing doesn't mean the pains are unrelated, and a drawn spread isn't used.
@@ -33,4 +40,11 @@ The repository is public.
 
 - Bodies: *3D Reference Organ Set* for Male v1.5 and Female v1.5, Human Reference Atlas / HuBMAP, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), based on
   the Visible Human Project. Simplified, grouped and recoloured here.
+- Muscles of the head, trunk and arms: BodyParts3D, © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
+  Changed: reshaped to fit the bodies, simplified, merged and renamed.
+- Muscles of the hips and legs: Center for Orthopaedic Biomechanics, University of Denver, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: moved into place, simplified and renamed.
+  Andreassen, T. E., Hume, D. R., Hamilton, L. D., Walker, K. E., Higinbotham, S. E., & Shelburne, K. B. "Three-dimensional lower extremity musculoskeletal geometry of the
+  Visible Human Female and Male." Scientific Data, 2022. doi: https://doi.org/10.1038/s41597-022-01905-2. And: Andreassen, T. E., Hume, D. R., Hamilton, L. D., Higinbotham, S. E. & Shelburne, K. B.
+  "An Automated Process for 2D and 3D Finite Element Overclosure and Gap Adjustment using Radial Basis Function Networks." Arxiv, 1–13 2022. doi: https://doi.org/10.48550/arXiv.2209.06948.
+  Full dataset: https://doi.org/10.56902/COB.vh.2022.0.
 - [three.js](https://threejs.org) 0.188.0, MIT (`vendor/LICENSE`).

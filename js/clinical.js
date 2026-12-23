@@ -60,7 +60,7 @@ export function dropFromLinks(links, i) {
 }
 export function summary(c) {
   if (!c.spots.length) return '';
-  const lines = c.spots.map((s, i) => `${c.spots.length > 1 ? `${i + 1}. ` : ''}${cap(painText(s))}.`);
+  const lines = c.spots.map((s, i) => `${c.spots.length > 1 ? `${i + 1}. ` : ''}${cap(painText(s))}.${s.muscles?.length ? ` Muscles there (from a 3D model, approximate): ${s.muscles.slice(0, 3).join(', ')}.` : ''}`);
   const head = `${cap(person(c))}.`, sym = c.symptoms.length ? `Associated symptoms: ${list(c.symptoms)}.` : '', fl = c.flags.length ? `Red flags reported: ${list(c.flags)}.` : '';
   return [head, ...lines, linkText(c), sym, fl].filter(Boolean).join('\n');
 }

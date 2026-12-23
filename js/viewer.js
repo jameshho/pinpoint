@@ -6,9 +6,11 @@ import { dermatome, DERM_COLOR, MIDLINE } from './anatomy.js';
 
 const ORGAN = [[/lung/i, 0xe7a5a0], [/liver/i, 0x8e4436], [/gallbladder|bile/i, 0x6f9148], [/colon|cecum|rectum|appendix/i, 0xd59a7c], [/ileum|jejunum|duodenum/i, 0xe3b194], [/pancrea/i, 0xe0bf72], [/spleen/i, 0x7b3b56], [/kidney/i, 0x9c4a3c], [/renal pelvis|ureter|bladder|urethra/i, 0xdcc165], [/heart/i, 0xb23a3a], [/brain/i, 0xe2b9ae], [/uter|ovary|cervix|vagina/i, 0xcf7f92], [/prostate|vesicle|deferens/i, 0xbf8a9d], [/trachea|bronchus|larynx/i, 0xa9c3cf], [/eye/i, 0xf4f4f0]];
 const COLOR = { bones: 0xf1e9d8, joints: 0x7db2c4, arteries: 0xc3363a, veins: 0x4a6fb5, nerves: 0xe2b93b, skin: 0xe6bfa8 };
-const SHOW = { skin: [], derm: [], bones: ['bones', 'joints', 'nerves'], organs: ['organs'], vessels: ['arteries', 'veins'] };
+const SHOW = { skin: [], derm: [], muscles: ['muscles', 'bones'], bones: ['bones', 'joints', 'nerves'], organs: ['organs'], vessels: ['arteries', 'veins'] };
 // The model files each layer needs. They are fetched the first time the layer is chosen.
-const FILES = { bones: ['bones'], organs: ['organs', 'heart'], vessels: ['vessels', 'heart'] };
+const FILES = { muscles: ['muscles', 'bones'], bones: ['bones'], organs: ['organs', 'heart'], vessels: ['vessels', 'heart'] };
+/** Reds that differ enough to tell neighbouring muscles apart. Left and right get the same one. */
+const tones = {}, muscleColor = name => tones[name = name.replace(/^(Left|Right) /, '').toLowerCase()] ??= (i => new THREE.Color().setHSL((.985 + i * .618 % 1 * .04) % 1, .36 + i * .382 % 1 * .2, .37 + i * .755 % 1 * .2).getHex())(Object.keys(tones).length + 1);
 const V = a => new THREE.Vector3(a[0], a[1], a[2]);
 
 export class Viewer {
@@ -36,7 +38,7 @@ export class Viewer {
     this.show();
   }
   addPart(body, p) {
-    const mat = new THREE.MeshStandardMaterial({ color: p.layer === 'organs' ? (ORGAN.find(o => o[0].test(p.name)) || [0, 0xc98a80])[1] : COLOR[p.layer], roughness: p.layer === 'skin' ? .72 : .6 });
+    const mat = new THREE.MeshStandardMaterial({ side: p.layer === 'muscles' ? THREE.DoubleSide : THREE.FrontSide, color: p.layer === 'muscles' ? muscleColor(p.name) : p.layer === 'organs' ? (ORGAN.find(o => o[0].test(p.name)) || [0, 0xc98a80])[1] : COLOR[p.layer], roughness: p.layer === 'skin' ? .72 : .6 });
     const m = new THREE.Mesh(p.geometry, mat); m.userData = { layer: p.layer, name: p.name }; body.group.add(m); body.meshes.push(m); return m;
   }
   /**
@@ -47,9 +49,11 @@ export class Viewer {
     let bytes, under; try { [bytes, under] = await Promise.all(['detail', 'beneath'].map(f => fetchFile(body.sex, f))); } catch { if (tries < 5) setTimeout(() => this.addDetail(body, tries + 1), 2000 * 2 ** tries); return; }
     this.whenIdle(() => {
       const g = shapes(bytes).parts[0].geometry, m = new THREE.Mesh(g, body.touch.material); m.userData = body.touch.userData; m.renderOrder = body.touch.renderOrder;
-      body.group.remove(body.touch); body.group.add(m); body.meshes[body.meshes.indexOf(body.touch)] = m; body.skin = m; body.beneath = readBeneath(under); if (this.body === body) this.show(); this.cb.onDetail?.();
+      body.group.remove(body.touch); body.group.add(m); body.meshes[body.meshes.indexOf(body.touch)] = m; body.skin = m; body.beneath = readBeneath(under); if (this.body === body) this.show(); this.cb.onDetail?.(); this.addMuscleNames(body);
     });
   }
+  /** Which muscles lie under each corner of the detailed skin, and what they are called. Small, and fetched last, so it never holds up the first tap. */
+  async addMuscleNames(body, tries = 0) { try { body.muscleNames = readBeneath(await fetchFile(body.sex, 'musclenames')); this.cb.onDetail?.(); } catch { if (tries < 5) setTimeout(() => this.addMuscleNames(body, tries + 1), 2000 * 2 ** tries); } }
   /** Do a heavy job between touches and camera moves, one at a time. */
   whenIdle(job) { this.later.push(job); if (this.later.length === 1) this.nextJob(); }
   nextJob() { setTimeout(() => { if (this.held || (this.anim && performance.now() - this.anim.at < 700)) return this.nextJob(); try { this.later[0](); } finally { this.later.shift(); if (this.later.length) this.nextJob(); } }, 30); }
@@ -71,7 +75,7 @@ export class Viewer {
   show() {
     const layer = this.layer, b = this.body; if (!b) return; const see = this.has(layer) ? SHOW[layer] : [], solid = !see.length, m = b.skin.material;
     if (layer === 'derm' && !b.skin.geometry.attributes.color) this.paintDermatomes(b);
-    for (const x of b.meshes) if (x !== b.skin) { x.visible = see.includes(x.userData.layer) || (layer === 'vessels' && see.length > 0 && x.userData.name === 'Heart'); x.material.emissive.setHex(0); }
+    for (const x of b.meshes) if (x !== b.skin) { x.visible = see.includes(x.userData.layer) || (layer === 'vessels' && see.length > 0 && x.userData.name === 'Heart'); x.material.emissive.setHex(0); if (x.userData.layer === 'muscles') this.fade(x, false); }
     m.vertexColors = layer === 'derm'; m.color.setHex(layer === 'derm' ? 0xffffff : COLOR.skin); m.transparent = !solid; m.opacity = solid ? 1 : .17; m.depthWrite = solid; m.needsUpdate = true; b.skin.renderOrder = solid ? 0 : 2; if (layer === 'derm' && !b.labels) this.labelDermatomes(b); if (b.labels) b.labels.visible = layer === 'derm'; this.dirty = true;
   }
   labelDermatomes(b) {
@@ -81,7 +85,13 @@ export class Viewer {
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, sizeAttenuation: false, depthTest: false, transparent: true })); s.position.set(...q.slice(0, 3)); s.scale.set(.03, .015, 1); s.userData.n = n; s.renderOrder = 5; b.labels.add(s);
     }
   }
-  highlight(name) { const m = this.body.meshes.find(x => x.userData.name === name); if (!m) return; m.visible = true; m.material.emissive.setHex(0x9a5a00); m.geometry.boundingBox || m.geometry.computeBoundingBox(); const c = m.geometry.boundingSphere; this.fly(c.center.toArray(), Math.max(.55, c.radius * 6), this.facing().back && /vertebra|Sacrum|Coccyx/.test(name) ? [0, 0, -1] : /vertebra|Sacrum|Coccyx|kidney/.test(name) ? [0, 0, -1] : [0, 0, 1]); }
+  fade(m, on) { const t = m.material; if (t.transparent === on) return; t.transparent = on; t.opacity = on ? .13 : 1; t.depthWrite = !on; t.needsUpdate = true; }
+  /** The side of the body a part is closest to. */
+  sideOf(c) { const seen = [[0, 0, 1], [0, 0, -1], [Math.sign(c.x - MIDLINE[this.body.sex]) || 1, 0, 0]].map(d => { this.ray.set(c.clone().addScaledVector(V(d), 1), V(d).negate()); const h = this.ray.intersectObject(this.body.touch).filter(h => h.distance < 1).at(-1); return [h ? 1 - h.distance : 9, d]; }); return seen.sort((a, b) => a[0] - b[0])[0][1]; }
+  highlight(name) { const m = this.body.meshes.find(x => x.userData.name === name); if (!m) return;
+    // A deep muscle would stay hidden behind the others, so those turn to glass until a layer is chosen again.
+    if (m.userData.layer === 'muscles') { for (const x of this.body.meshes) if (x.userData.layer === 'muscles') { x.material.emissive.setHex(0); this.fade(x, x !== m); } m.material.emissive.setHex(0x7a3a00); const c = m.geometry.boundingSphere; this.fly(c.center.toArray(), Math.max(.55, c.radius * 5), this.sideOf(c.center)); this.dirty = true; return; }
+    m.visible = true; m.material.emissive.setHex(0x9a5a00); m.geometry.boundingBox || m.geometry.computeBoundingBox(); const c = m.geometry.boundingSphere; this.fly(c.center.toArray(), Math.max(.55, c.radius * 6), this.facing().back && /vertebra|Sacrum|Coccyx/.test(name) ? [0, 0, -1] : /vertebra|Sacrum|Coccyx|kidney/.test(name) ? [0, 0, -1] : [0, 0, 1]); }
 
   /* camera */
   wholePose(dir = null) { const d = dir ? V(dir) : this.camera.position.clone().sub(this.controls.target).normalize(), t = new THREE.Vector3(MIDLINE[this.body?.sex || 'male'], this.body?.sex === 'female' ? .06 : .02, -.02), half = Math.tan(this.camera.fov * Math.PI / 360), dist = Math.max(.97 / half, .58 / half / this.camera.aspect) * 1.13; return { target: t, pos: t.clone().add(d.multiplyScalar(dist)) }; }
@@ -127,6 +137,9 @@ export class Viewer {
   snap(p, n) { const o = V(p).add(V(n).multiplyScalar(.06)); this.ray.set(o, V(n).negate().normalize()); const h = this.ray.intersectObject(this.body.touch)[0]; return h ? { p: h.point.toArray(), n: this.smoothNormal(h) } : { p, n }; }
   /** Names of the structures straight in from a point, nearest first. null until the detailed skin is there. */
   beneath(p, n) { const b = this.body; if (!b?.beneath) return null; const a = b.skin.geometry.attributes, i = closest(a.position.array, a.normal.array, p, n); return i < 0 ? [] : b.beneath.at(i); }
+
+  /** Names of the muscles there, outermost first. null until they are known; empty where none is named. */
+  muscles(p, n) { const b = this.body; if (!b?.muscleNames) return null; const a = b.skin.geometry.attributes, i = closest(a.position.array, a.normal.array, p, n); return i < 0 ? [] : b.muscleNames.at(i); }
 
   /* marks */
   drawMarks(spots, active) {

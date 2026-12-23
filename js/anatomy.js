@@ -115,12 +115,15 @@ export const DERM_COLOR = d => { const g = d[0], k = +d.slice(1); // neighbours 
   const [h, s] = { V: [265, 42], C: [208, 62], T: [152, 42], L: [38, 74], S: [345, 58] }[g]; return [h + (k % 3) * 10 - 10, s, k % 2 ? 76 : 55]; };
 
 /* ── Search ── */
+/** Everyday and older names of muscles. */
+const ALSO = [[/biceps femoris|semitendinosus|semimembranosus/, 'hamstrings'], [/rectus femoris|vastus/, 'quadriceps quads'], [/supraspinatus|infraspinatus|teres minor|subscapularis/, 'rotator cuff'], [/gastrocnemius|soleus/, 'calf triceps surae'], [/gluteus/, 'glutes buttock'], [/latissimus/, 'lats'], [/trapezius/, 'traps'], [/fibularis/, 'peroneus peroneal'], [/rectus abdominis/, 'abs'], [/iliacus|psoas/, 'iliopsoas hip flexor'], [/sternocleidomastoid/, 'scm'], [/adductor (longus|brevis|magnus)|gracilis|pectineus/, 'groin inner thigh']];
 export function search(q, sex, parts) {
   const t = q.toLowerCase().split(/\s+/).filter(Boolean); if (!t.length) return [];
   const want = t.find(w => w === 'left' || w === 'right'), words = t.filter(w => w !== want), hits = [];
   for (const l of LANDMARKS) { if (l.sex && l.sex !== sex) continue; const term = l.term.toLowerCase(), all = `${term} ${l.also} ${l.region} ${label(l.region)} ${typeof l.under === 'string' ? l.under : Object.values(l.under).join(' ')}`.toLowerCase();
     if (!words.every(w => all.includes(w))) continue; const score = words.reduce((s, w) => s + (term.startsWith(w) ? 5 : term.includes(w) ? 3 : l.also.startsWith(w) ? 2.5 : l.also.includes(w) ? 2 : 0), 0);
     for (const k of l.mid ? ['M'] : want ? [want === 'left' ? 'L' : 'R'] : ['R', 'L']) hits.push({ kind: 'spot', id: l.id, k, text: cap(`${SIDE[k]} ${l.term}`.trim()), score }); }
-  for (const p of parts) { const name = p.name.toLowerCase(); if (p.layer !== 'skin' && t.every(w => name.includes(w))) hits.push({ kind: 'part', name: p.name, layer: p.layer, text: p.name, score: name.startsWith(t[0]) ? 3.5 : 1.5 }); }
+  // A place to mark comes before a muscle to look at, unless only the muscle is called that.
+  for (const p of parts) { const base = p.name.toLowerCase(), name = p.layer === 'muscles' ? `${base} ${ALSO.filter(a => a[0].test(base)).map(a => a[1]).join(' ')}` : base; if (p.layer !== 'skin' && t.every(w => name.includes(w))) hits.push({ kind: 'part', name: p.name, layer: p.layer, text: p.name, score: p.layer === 'muscles' ? (t.every(w => base.includes(w)) ? 1.6 : 1) : name.startsWith(t[0]) ? 3.5 : 1.5 }); }
   return hits.sort((a, b) => b.score - a.score).slice(0, 9);
 }
