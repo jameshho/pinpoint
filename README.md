@@ -5,7 +5,8 @@ the exact spot, and it writes the clinical wording for that place. Add the type 
 then copy a summary, save an image or PDF, or copy a ready-made question and open OpenEvidence.
 
 **Try it here:** `python3 tools/serve.py` and open http://localhost:8174.
-**Live page:** https://jameshho.github.io/pinpoint/ (GitHub Pages, from the `main` branch; pushing to `main` updates it).
+**Not online yet** (checked 23 December 2026): GitHub Pages is off and the repository is private. Once it is on, the page is
+https://jameshho.github.io/pinpoint/, from the `main` branch, and pushing to `main` updates it.
 
 ## What it can't do
 
