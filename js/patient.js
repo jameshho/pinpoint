@@ -1,6 +1,6 @@
 // The simple mode a patient fills in: tap where it hurts, how it feels, how bad it is. Everyday words only; nothing clinical is put on the page here.
 import { REGIONS, BY_ID } from './anatomy.js';
-import { PART, FEEL, placeName, plainSpot, strength } from './plain.js';
+import { PART, FEEL, placeName, areaName, plainSpot, strength } from './plain.js';
 
 const KEY = 'pinpoint-patient', FRESH = { on: false, step: 'where', cur: null, list: null };
 const SIDES = [['R', 'Right side'], ['L', 'Left side'], ['M', 'Middle']];
@@ -21,10 +21,12 @@ export function createPatient(app) {
     where() {
       const s = spot(), l = hand.list, back = s || spots().length ? 'more' : '';
       if (l) {
-        const all = Object.values(BY_ID).filter(m => m.region === l.region && (!m.sex || m.sex === app.state().sex)), sides = SIDES.filter(([k]) => all.some(m => !!m.mid === (k === 'M')));
+        const all = Object.values(BY_ID).filter(m => m.region === l.region && (!m.sex || m.sex === app.state().sex)), sides = SIDES.filter(([k]) => all.some(m => !!m.mid === (k === 'M'))), here = all.filter(m => !!m.mid === (l.side === 'M')), areas = [...new Set(here.map(m => m.area))];
         if (!l.region) return ['Which part hurts?', '', `<div class="pgrid">${REGIONS.map(r => btn('part', PART[r], '', `data-v="${r}"`)).join('')}</div><div class="pnav">${btn('list', 'Back to the body')}</div>`];
         if (!l.side) return [PART[l.region], 'Which side? Your own right or left.', `<div class="pgrid">${sides.map(([k, t]) => btn('side', t, '', `data-v="${k}"`)).join('')}</div><div class="pnav">${btn('listback', 'Back')}</div>`];
-        return ['Which place is closest?', '', `<div class="pgrid">${all.filter(m => !!m.mid === (l.side === 'M')).map(m => btn('place', esc(placeName(m.id, l.side)), '', `data-v="${m.id}"`)).join('')}</div><div class="pnav">${btn('listback', 'Back')}</div>`];
+        // The joints have many places, so they are grouped: first the smaller area, then the place.
+        if (areas.length > 1 && !l.area) return [PART[l.region], 'Which part of it?', `<div class="pgrid">${areas.map(a => btn('area', esc(areaName(a, l.side)), '', `data-v="${esc(a)}"`)).join('')}</div><div class="pnav">${btn('listback', 'Back')}</div>`];
+        return ['Which place is closest?', '', `<div class="pgrid">${here.filter(m => !l.area || m.area === l.area).map(m => btn('place', esc(placeName(m.id, l.side)), '', `data-v="${m.id}"`)).join('')}</div><div class="pnav">${btn('listback', 'Back')}</div>`];
       }
       return ['Tap where it hurts', s ? 'Not quite right? Tap again to move it.' : 'First the body part, then the exact spot.',
         `${s ? `<p class="pplace">${item(s, hand.cur)}</p>` : ''}<div class="pnav">${back && !s ? btn('go', 'Back', '', 'data-to="more"') : ''}${btn('list', 'Choose from a list')}${s ? btn('go', 'Next', 'primary', 'data-to="feel"') : ''}</div>`];
@@ -57,10 +59,11 @@ export function createPatient(app) {
 
   const DO = {
     go(b) { const to = b.dataset.to; if (to === 'more' || to === 'done') hand.cur = null; go(to); },
-    list() { hand.list = hand.list ? null : { region: '', side: '' }; draw(true); app.moved('where'); },
-    listback() { if (hand.list.side) hand.list.side = ''; else hand.list.region = ''; draw(true); },
-    part(b) { hand.list = { region: b.dataset.v, side: '' }; draw(true); },
+    list() { hand.list = hand.list ? null : { region: '', side: '', area: '' }; draw(true); app.moved('where'); },
+    listback() { if (hand.list.area) hand.list.area = ''; else if (hand.list.side) hand.list.side = ''; else hand.list.region = ''; draw(true); },
+    part(b) { hand.list = { region: b.dataset.v, side: '', area: '' }; draw(true); },
     side(b) { hand.list.side = b.dataset.v; draw(true); },
+    area(b) { const l = hand.list, one = Object.values(BY_ID).filter(m => m.region === l.region && m.area === b.dataset.v); if (one.length === 1) return DO.place({ dataset: { v: one[0].id } }); l.area = b.dataset.v; draw(true); },
     place(b) { const k = hand.list.side; hand.list = null; app.mark(b.dataset.v, k); draw(); (body.querySelector('[data-to=feel]') || head.querySelector('h2')).focus({ preventScroll: true }); },
     feel(b) { const v = b.dataset.v; app.change(() => { const s = spot(); s.types = s.types.includes(v) ? s.types.filter(x => x !== v) : [...s.types, v]; }); },
     bad(b) { const v = +b.dataset.v; app.change(() => { const s = spot(); s.severity = s.severity === v ? null : v; }); },

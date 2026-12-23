@@ -8,6 +8,13 @@ then copy a summary, save an image or PDF, or copy a ready-made question and ope
 A patient can mark several places and say whether the pain travels between them and whether they started together. "Hand back" leads to
 a neutral page, and from there the clinician opens the clinical wording. There is a list to choose from instead of tapping, for keyboards and screen readers.
 
+**Exact at the joints:** 271 places on each body, 196 of them at the shoulder, elbow, wrist and hand, knee, ankle and foot. The heading names the smaller area
+("Right medial arch", "Right lateral ankle"), and "over the" only appears when the finger is really on it, within about 1 cm (1.4 cm at the shoulder).
+On a small screen the first tap at a joint comes closer and the next one marks, so places 1 cm apart can be hit with a finger.
+
+**Everyday or medical words:** the switch at the top of the panel changes the whole page: the place, what is there, pain types, symptoms, warnings, search, the summary,
+the image and the PDF. The question for OpenEvidence stays medical. The case itself doesn't change, so you can switch back and forth.
+
 **When several spots are marked**, the clinician (never the patient's screen) also sees what they could have in common: a recognised referral pattern,
 a nerve root or dermatome, neighbouring structures, or only the same side. Patterns that can be urgent are at the top. They are things to consider, not a diagnosis,
 and they stay out of the copied summary and question. Every rule and its basis is in `js/connections.js`.
@@ -27,7 +34,8 @@ The repository is public.
   the landmark list instead. Toes are not separated.
 - Dermatomes and distances are approximate: the map follows the ASIA key points, and distances are measured on the reference body.
 - The connections between spots are a short list of taught patterns. Finding nothing doesn't mean the pains are unrelated, and a drawn spread isn't used.
-- It has not been reviewed by a clinician. That includes the everyday words and the connection rules.
+- It has not been reviewed by a clinician. That includes the everyday words (places, descriptions, warnings), the connection rules, and where the places sit: the models have no
+  foot, hand or arm bones, so the places there were set by eye on the skin.
 
 ## Credits
 
