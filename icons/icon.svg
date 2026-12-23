@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<title>Gingerbread with a sore knee</title>
+<rect width="1024" height="1024" fill="#f6a9b8"/>
+<circle cx="512" cy="314" r="150" fill="#8d4522"/>
+<path d="M512 544V644" fill="none" stroke="#8d4522" stroke-width="250" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M300 524L512 544L724 524" fill="none" stroke="#8d4522" stroke-width="150" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M452 664L392 824M572 664L632 824" fill="none" stroke="#8d4522" stroke-width="160" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="512" cy="290" r="150" fill="#b3602f"/>
+<path d="M512 520V620" fill="none" stroke="#b3602f" stroke-width="250" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M300 500L512 520L724 500" fill="none" stroke="#b3602f" stroke-width="150" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M452 640L392 800M572 640L632 800" fill="none" stroke="#b3602f" stroke-width="160" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="456" cy="275" r="24" fill="#fff3e6"/>
+<circle cx="568" cy="275" r="24" fill="#fff3e6"/>
+<path d="M462 356C490 332 534 332 562 356" fill="none" stroke="#fff3e6" stroke-width="28" stroke-linecap="round" stroke-linejoin="round" />
+<g transform="translate(300 500) rotate(90)">
+<path d="M-52 0Q-35 -34 -17 0T17 0T52 0" fill="none" stroke="#fff3e6" stroke-width="28" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<g transform="translate(724 500) rotate(90)">
+<path d="M-52 0Q-35 -34 -17 0T17 0T52 0" fill="none" stroke="#fff3e6" stroke-width="28" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<g transform="translate(398 792) rotate(20)">
+<path d="M-52 0Q-35 -34 -17 0T17 0T52 0" fill="none" stroke="#fff3e6" stroke-width="28" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<circle cx="512" cy="500" r="28" fill="#fff3e6"/>
+<circle cx="512" cy="610" r="28" fill="#fff3e6"/>
+<circle cx="622" cy="770" r="62" fill="#ff4a34"/>
+<circle cx="604" cy="750" r="16" fill="#fff3e6"/>
+</svg>
