@@ -38,6 +38,8 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:14px 0 0;font
 .parts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:18px}
 .parts button,.x{border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px 12px;text-align:left}
 .parts button:hover,.x:hover{border-color:var(--accent);background:var(--accent-soft)}
+.words{float:right;margin:-3px 0 8px 14px}.words button{font-size:14px;padding:4px 10px}
+.med{color:var(--mute);font-size:14px;margin-top:6px}
 .desc{margin-top:10px;font-size:16px}
 .under{color:var(--mute);margin-top:8px;font-size:14px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}

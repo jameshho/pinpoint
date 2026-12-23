@@ -96,7 +96,8 @@ export class Viewer {
   /* camera */
   wholePose(dir = null) { const d = dir ? V(dir) : this.camera.position.clone().sub(this.controls.target).normalize(), t = new THREE.Vector3(MIDLINE[this.body?.sex || 'male'], this.body?.sex === 'female' ? .06 : .02, -.02), half = Math.tan(this.camera.fov * Math.PI / 360), dist = Math.max(.97 / half, .58 / half / this.camera.aspect) * 1.13; return { target: t, pos: t.clone().add(d.multiplyScalar(dist)) }; }
   home(dir = [0, 0, 1], now = false) { const p = this.wholePose(dir); this.whole = true; this.go(p.target, p.pos, now); }
-  fly(center, dist, dir) { this.whole = false; const t = V(center); this.go(t, t.clone().add(V(dir).normalize().multiplyScalar(dist * Math.max(1, .8 / this.camera.aspect)))); }
+  /** exact: stand at just that distance, also on a narrow screen. */
+  fly(center, dist, dir, exact) { this.whole = false; const t = V(center); this.go(t, t.clone().add(V(dir).normalize().multiplyScalar(exact ? dist : dist * Math.max(1, .8 / this.camera.aspect)))); }
   /** Look at the same place from the front, back, left or right. */
   turn(dir) { if (this.whole) return this.home(dir); const t = this.anim?.t1 || this.controls.target, d = (this.anim?.p1 || this.camera.position).distanceTo(t); this.go(t.clone(), t.clone().add(V(dir).multiplyScalar(d))); }
   go(t1, p1, now) {
@@ -110,6 +111,8 @@ export class Viewer {
     this.controls.target.lerpVectors(a.t0, a.t1, e); this.camera.position.setFromSpherical(s).add(this.controls.target); this.camera.lookAt(this.controls.target); this.dirty = true;
     if (k === 1) { this.anim = null; this.controls.enabled = this.mode !== 'spread'; this.cb.onView?.(this.facing()); }
   }
+  /** How many screen pixels one centimetre of skin takes up at this point, from here or from `dist` metres away. */
+  scale(p, dist = this.camera.position.distanceTo(V(p))) { return this.el.clientHeight / (2 * Math.tan(this.camera.fov * Math.PI / 360) * dist) / 100; }
   distance() { return this.camera.position.distanceTo(this.controls.target); }
   facing() { const d = this.camera.position.clone().sub(this.controls.target).normalize(), right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion); return { x: d.x, y: d.y, z: d.z, back: d.z < 0, right: right.x, rz: right.z }; }
 

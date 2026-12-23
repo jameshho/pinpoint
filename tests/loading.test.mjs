@@ -18,7 +18,7 @@ for (const sex of ['male', 'female']) {
     assert.deepEqual(simple.catalog.map(c => c.join('|')).sort(), inner.sort()); assert.ok(inner.length > 150); });
   test(`${sex}: every corner of the simple skin is a corner of the detailed skin`, () => {
     const all = new Set(), key = (p, i) => [0, 1, 2].map(a => Math.round(p[i + a] * 1e6)).join(); for (let i = 0; i < detail.pos.length; i += 3) all.add(key(detail.pos, i)); const p = simple.parts[0].pos; for (let i = 0; i < p.length; i += 3) assert.ok(all.has(key(p, i))); });
-  // Taps from a close camera, at points spread over the whole skin and at every landmark. The page measures every tap on the simple skin, before and after the detail
+  // Taps from a close camera (2 cm off for the landmarks, or the other knee would be in the way), at points spread over the whole skin and at every landmark. The page measures every tap on the simple skin, before and after the detail
   // arrives, so its wording cannot change. This checks that measuring there is right: the same words as the detailed skin, or a border case less than 1 mm away.
   test(`${sex}: 700 taps and every landmark: same wording as on the detailed skin`, () => {
     const S = mesh(simple.parts[0]), D = mesh(detail), n = D.geometry.attributes.normal, taps = []; let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
@@ -27,7 +27,7 @@ for (const sex of ['male', 'female']) {
     for (let i = 0; i < 700; i++) { const r = rnd() * sum; let lo = 0, hi = area.length - 1; while (lo < hi) { const m = lo + hi >> 1; area[m] < r ? lo = m + 1 : hi = m; } const v = I[lo * 3]; taps.push({ at: [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], n: [n.getX(v), n.getY(v) * .5, n.getZ(v)].map(x => x + (rnd() - .5) * .6) }); }
     let same = 0, seen = 0, border = 0; const far = [], bad = [];
     for (const t of taps) {
-      const out = new THREE.Vector3(...t.n).normalize(), o = new THREE.Vector3(...t.at).addScaledVector(out, .5), dir = out.clone().negate(), a = tap(S, o, dir), b = tap(D, o, dir); if (!a && !b) continue; seen++;
+      const out = new THREE.Vector3(...t.n).normalize(), o = new THREE.Vector3(...t.at).addScaledVector(out, t.id ? .02 : .5), dir = out.clone().negate(), a = tap(S, o, dir), b = tap(D, o, dir); if (!a && !b) continue; seen++;
       if (!a || !b || Math.hypot(...a.p.map((v, i) => v - b.p[i])) > .003) { far.push(t.at); continue; } // the ray grazes an edge
       const words = h => { const d = describe(h.p, h.n, sex, marks[sex]); return [d.title, d.where, d.dermatome, d.region, d.side].join('|'); }, A = words(a), B = words(b); if (A === B) { same++; continue; }
       if (t.id && describe(a.p, a.n, sex, marks[sex]).id !== describe(b.p, b.n, sex, marks[sex]).id) bad.push(t.id);

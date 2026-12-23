@@ -1,11 +1,38 @@
 // Pain words, symptoms, red flags, and the sentences and questions built from them.
 import { label, cap } from './anatomy.js';
+import { feel, plainMuscles, plainWhere } from './plain.js';
 
 export const TYPES = ['sharp', 'dull', 'aching', 'burning', 'stabbing', 'throbbing', 'cramping', 'shooting', 'electric', 'pressure', 'tingling', 'numbness', 'stiffness', 'itching'];
 export const ONSET = ['sudden', 'gradual', 'after injury', 'after overuse', 'after surgery'];
 export const DURATION = ['hours', '1 to 7 days', '1 to 6 weeks', '6 to 12 weeks', 'over 3 months'];
 export const PATTERN = ['constant', 'intermittent', 'worse at night', 'worse in the morning', 'worse with movement', 'worse at rest', 'worse with pressure', 'better with rest', 'better with movement'];
 export const AGES = ['child', 'teen', '18 to 39', '40 to 64', '65 or over'];
+
+/**
+ * The everyday words for every choice above and below, for the everyday mode of the clinician's page. The case always keeps the medical word.
+ * They must say the same thing, and a red flag must never sound softer than its medical version.
+ */
+export const SAY = {
+  sudden: 'suddenly', gradual: 'slowly, bit by bit', 'after injury': 'after an injury', 'after overuse': 'after using it too much', 'after surgery': 'after an operation',
+  hours: 'a few hours', '1 to 7 days': '1 to 7 days', '1 to 6 weeks': '1 to 6 weeks', '6 to 12 weeks': '6 to 12 weeks', 'over 3 months': 'more than 3 months',
+  constant: 'there all the time', intermittent: 'comes and goes', 'worse at night': 'worse at night', 'worse in the morning': 'worse in the morning', 'worse with movement': 'worse when moving', 'worse at rest': 'worse when resting', 'worse with pressure': 'worse when pressed', 'better with rest': 'better when resting', 'better with movement': 'better when moving',
+  child: 'child', teen: 'teenager', '18 to 39': '18 to 39', '40 to 64': '40 to 64', '65 or over': '65 or over',
+  swelling: 'swollen', redness: 'red', warmth: 'warm to touch', bruising: 'bruised', stiffness: 'stiff', weakness: 'weak', numbness: 'numb', 'reduced range of motion': 'can’t move it as far as usual', 'night pain': 'pain at night', 'clicking or catching': 'clicks or catches', 'weak grip': 'weak grip', locking: 'gets stuck', 'giving way': 'gives way', 'popping at injury': 'a pop when it was injured', limp: 'limping',
+  nausea: 'feeling sick', vomiting: 'throwing up', 'light sensitivity': 'light hurts', 'sound sensitivity': 'sounds hurt', 'visual aura': 'flashing lights or zigzags before a headache', 'nasal congestion': 'blocked nose', 'tooth pain': 'toothache', 'jaw clicking': 'clicking jaw', 'hearing change': 'hearing has changed', dizziness: 'dizzy',
+  'arm numbness': 'numb arm', 'arm weakness': 'weak arm', headache: 'headache', 'sore throat': 'sore throat', 'neck lump': 'lump in the neck', 'pain on swallowing': 'hurts to swallow',
+  cough: 'cough', palpitations: 'heart racing or pounding', heartburn: 'heartburn', 'pain on deep breath': 'hurts to breathe in deeply', 'tender to touch': 'sore when touched', rash: 'rash', 'breast lump': 'lump in the breast',
+  diarrhea: 'diarrhea', constipation: 'constipated', bloating: 'bloated', 'loss of appetite': 'not hungry', 'painful urination': 'hurts to pee', 'urinary frequency': 'needing to pee often', jaundice: 'yellow skin or eyes', fever: 'fever',
+  'vaginal bleeding': 'bleeding from the vagina', 'vaginal discharge': 'discharge from the vagina', 'missed period': 'missed period', 'pain with periods': 'painful periods', 'pain with intercourse': 'pain during sex', 'testicular pain': 'pain in a testicle', 'weak urine stream': 'weak stream when peeing', 'testicular swelling': 'swollen testicle',
+  'leg numbness': 'numb leg', 'leg weakness': 'weak leg', 'morning stiffness': 'stiff in the morning', 'muscle spasm': 'muscle cramps up', 'pain with coughing': 'hurts to cough', 'groin lump': 'lump in the groin',
+  'worst headache of life, peak within a minute': 'worst headache ever, at its worst within a minute', 'new neurological deficit': 'new weakness, numbness, or trouble speaking, seeing or walking', 'fever with neck stiffness': 'fever with a stiff neck', 'recent head injury': 'recent blow to the head', 'vision loss': 'loss of sight', 'jaw claudication': 'jaw pain when chewing that stops with rest',
+  'recent trauma': 'recent injury', 'gait disturbance or clumsy hands': 'unsteady walking or clumsy hands', 'difficulty breathing or drooling': 'trouble breathing, or drooling',
+  'shortness of breath': 'short of breath', sweating: 'sweating', fainting: 'fainted', 'tearing pain to the back': 'tearing pain that goes through to the back', 'coughing blood': 'coughing up blood', 'exertional pain': 'pain that comes with effort',
+  'rigid abdomen or guarding': 'belly hard as a board, or too tense to be touched', 'vomiting blood': 'throwing up blood', 'black or bloody stool': 'black or bloody poop', 'unable to pass stool or gas': 'can’t poop or pass gas', 'pulsating mass': 'a lump in the belly that beats like a pulse', 'possible pregnancy': 'could be pregnant', 'sudden severe testicular pain': 'sudden, very bad pain in a testicle',
+  'saddle numbness': 'numb between the legs, where a saddle would touch', 'new bladder or bowel dysfunction': 'new trouble controlling or passing pee or poop', 'progressive leg weakness': 'leg getting weaker and weaker', 'history of cancer': 'has or had cancer', 'unexplained weight loss': 'losing weight without knowing why', 'significant trauma': 'serious injury',
+  'unable to bear weight': 'can’t put weight on it', 'recent fall': 'recent fall', 'irreducible groin lump': 'lump in the groin that can’t be pushed back in', 'visible deformity': 'looks out of shape', 'fever with a hot joint': 'fever with a hot joint', 'cold or pale limb': 'cold or pale arm or leg', 'one-sided calf swelling': 'one calf is swollen', 'pain out of proportion': 'far more pain than the injury should cause',
+};
+/** The word to show for a choice. */
+export const say = (v, group) => group === 'types' ? feel(v) : SAY[v] ?? v;
 
 const limb = ['swelling', 'redness', 'warmth', 'bruising', 'stiffness', 'weakness', 'numbness', 'reduced range of motion'];
 const G = {
@@ -65,6 +92,15 @@ export function summary(c) {
   return [head, ...lines, linkText(c), sym, fl].filter(Boolean).join('\n');
 }
 
+/** The same notes in everyday words, each place with its medical name in brackets. */
+export function plainSummary(c) {
+  if (!c.spots.length) return '';
+  const many = c.spots.length > 1, said = (a, g) => list(a.map(x => { const t = say(x, g); return t[0].toLowerCase() + t.slice(1); }));
+  const lines = c.spots.map((s, i) => [`${many ? `${i + 1}. ` : ''}Pain here: ${plainWhere(s.d)} (medical: ${s.d.where})`, s.types.length ? `Feels: ${s.types.map(t => feel(t).toLowerCase()).join('; ')}` : '', s.severity === null ? '' : `How bad: ${s.severity} out of 10`, s.onset ? `Started ${SAY[s.onset]}` : '', s.duration ? `How long: ${SAY[s.duration]}` : '', s.pattern.length ? cap(said(s.pattern)) : '', s.spread ? `Spreads to: ${s.spread.d ? plainWhere(s.spread.d) : s.spread.where}` : ''].filter(Boolean).join('. ') + `.${s.muscles?.length ? ` Muscles there (from a 3D model, roughly): ${plainMuscles(s.muscles.slice(0, 3))}.` : ''}`);
+  const who = `${cap(c.sex)}${c.age ? `, ${/^\d/.test(c.age) ? 'aged ' : ''}${SAY[c.age]}` : ''}.`;
+  return [who, ...lines, linkText(c), c.symptoms.length ? `Also: ${said(c.symptoms)}.` : '', c.flags.length ? `Warning signs reported: ${said(c.flags)}.` : ''].filter(Boolean).join('\n');
+}
+
 // Named decision tools worth asking about, by region.
 const TOOLS = {
   head: ['Red flags', 'Which red flags (for example the SNNOOP10 list) should prompt urgent imaging or referral'], neck: ['Imaging rule', 'How do the Canadian C-Spine Rule and NEXUS criteria apply to imaging decisions'],
@@ -82,4 +118,6 @@ export function questions(c) {
   q.push(['Tests', `What imaging and laboratory tests are recommended for ${who}?${feat}`], ['Treatment', `What is the evidence-based first-line management for ${who}, and when should they be referred?${feat}`]);
   return q;
 }
+/** Everyday names for the ready-made questions. The questions themselves stay medical, because OpenEvidence is written for clinicians. */
+export const ASKING = { Causes: 'What could it be?', Examination: 'What to ask and check', 'Red flags': 'Which signs are alarming?', 'Imaging rule': 'Is a scan needed?', 'Rotator cuff tests': 'Tests for a torn shoulder tendon', 'Fracture check': 'Could a bone be broken?', 'Cardiac risk': 'Could it be the heart or lungs?', 'Surgical causes': 'Does it need an operation?', 'Imaging criteria': 'Is a scan needed?', 'Occult fracture': 'Could the hip be broken?', 'Ottawa rule': 'Is an X-ray needed?', 'DVT risk': 'Could it be a blood clot?', Tests: 'Which tests?', Treatment: 'What helps?' };
 export const regionTitle = r => cap(label(r));
