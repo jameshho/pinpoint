@@ -37,7 +37,7 @@ function look(region, k = 'R', at = null) {
 }
 
 /* ── stage ── */
-function hint(t) { $('hint').textContent = t || (patient?.on ? (viewer?.whole ? 'Tap a body part. Drag to turn the body.' : 'Tap the exact spot.') : moving ? 'Tap the new place for this spot.' : viewer?.mode === 'spread' ? 'Drag on the body from the spot to where the pain goes.' : viewer?.whole ? 'Drag to rotate. Tap a body part to zoom in.' : 'Tap the exact spot. Drag to rotate, pinch or scroll to zoom.'); }
+function hint(t) { $('hint').textContent = t || (!patient?.on && !moving && viewer?.mode !== 'spread' && !viewer?.whole && state.spots.length ? '' : patient?.on ? (viewer?.whole ? 'Tap a body part. Drag to turn the body.' : 'Tap the exact spot.') : moving ? 'Tap the new place for this spot.' : viewer?.mode === 'spread' ? 'Drag on the body from the spot to where the pain goes.' : viewer?.whole ? 'Drag to rotate. Tap a body part to zoom in.' : 'Tap the exact spot. Drag to rotate, pinch or scroll to zoom.'); }
 function onTap(h) { if (patient.on && patient.hand.step !== 'where') return; if (viewer.whole || viewer.distance() > 1.9) { const d = describe(h.p, h.n, state.sex, M()); const [dist] = LOOK[d.region]; viewer.fly(h.p, dist * 1.05, [h.n[0] * .4, 0, h.n[2] < 0 ? -1 : 1]); setTimeout(hint, 30); return; } if (patient.on) patient.tap(h); else placeSpot(h); }
 function onHover(h, e) { const t = $('tip'); if (!h || !M()) { t.classList.remove('on'); return; } const d = describe(h.p, h.n, state.sex, M()), r = $('canvas').getBoundingClientRect(); t.textContent = patient.on ? (viewer.whole ? PART[d.region] : plainSpot(d)) : viewer.whole ? `${d.side === 'M' ? '' : (d.side === 'R' ? 'Right ' : 'Left ')}${d.side === 'M' ? regionTitle(d.region) : label(d.region)}` : viewer.layer === 'derm' ? `${d.dermatome}: ${d.title}` : d.title; t.style.left = `${Math.min(r.width - 90, Math.max(90, e.clientX - r.left))}px`; t.style.top = `${e.clientY - r.top}px`; t.classList.add('on'); }
 function onView(f) {
@@ -63,8 +63,10 @@ const chips = (name, all, on, cls = '') => `<div class="chips ${cls}" data-chips
 /** What lies beneath, for spots marked before the detailed body had arrived. */
 function fill() { if (viewer?.body?.sex === state.sex) for (const s of state.spots) { s.inside ??= viewer.beneath(s.p, s.n); s.muscles ??= viewer.muscles(s.p, s.n); } }
 /** The facts about a spot. What lies beneath is filled in as soon as the detailed body has arrived. */
+let deeper = false;   // once opened, it stays open for the next spots
 function facts(s) {
-  return `<dl id="facts"><dt>${s.d.over ? 'Structures here' : 'Structures nearby'}</dt><dd>${esc(cap(s.d.under))}</dd>${s.muscles?.length ? `<dt>Muscles here</dt><dd>${esc(cap(s.muscles.join(', ')))} (outermost first, approximate)</dd>` : ''}${s.inside?.length ? `<dt>Beneath, in the model</dt><dd>${esc(s.inside.join(', '))}</dd>` : ''}<dt>Dermatome</dt><dd>${esc(s.d.dermatome)} (approximate)</dd>${s.spread ? `<dt>Spreads to</dt><dd>${esc(s.spread.title)} (${esc(s.spread.dermatome)})</dd>` : ''}</dl>`; }
+  const more = [s.muscles?.length ? `<dt>Muscles here</dt><dd>${esc(cap(s.muscles.join(', ')))} (outermost first, approximate)</dd>` : '', s.inside?.length ? `<dt>Beneath, in the model</dt><dd>${esc(s.inside.join(', '))}</dd>` : ''].join('');
+  return `<div id="facts"><dl><dt>${s.d.over ? 'Structures here' : 'Structures nearby'}</dt><dd>${esc(cap(s.d.under))}</dd><dt>Dermatome</dt><dd>${esc(s.d.dermatome)} (approximate)</dd>${s.spread ? `<dt>Spreads to</dt><dd>${esc(s.spread.title)} (${esc(s.spread.dermatome)})</dd>` : ''}</dl>${more ? `<details class="deeper" ${deeper ? 'open' : ''}><summary>Muscles and what lies beneath</summary><dl>${more}</dl></details>` : ''}</div>`; }
 function onDetail() { fill(); save(); const s = state.spots[state.active], el = $('facts'), t = $('summary'); if (s && el) el.outerHTML = facts(s); if (t && state.summaryEdit === null) t.value = summary(state); if (box.value) results(); }
 const nums = a => a.map(i => i + 1).join(', ').replace(/, (\d+)$/, ' and $1');
 /** What several spots could have in common, for the clinician. Urgent ones go above everything else. */
@@ -88,7 +90,7 @@ function draw() {
     <h2>${esc(s.d.title)}</h2>
     <p class="desc">Pain ${esc(s.d.where)}.</p>
     ${facts(s)}
-    <div class="row"><button class="btn ${viewer.mode === 'spread' ? 'on' : ''}" data-act="spread">${s.path ? 'Redraw spread' : 'Draw spread'}</button>${s.path ? '<button class="btn" data-act="clearspread">Clear spread</button>' : ''}<button class="btn ${moving ? 'on' : ''}" data-act="move">Move</button><button class="btn" data-act="remove">Remove</button><button class="btn" data-act="undo" ${undo.length ? '' : 'disabled'}>Undo</button></div>
+    <div class="row acts"><button class="btn ${viewer.mode === 'spread' ? 'on' : ''}" data-act="spread">${s.path ? 'Redraw spread' : 'Draw spread'}</button>${s.path ? '<button class="btn" data-act="clearspread">Clear spread</button>' : ''}<button class="btn ${moving ? 'on' : ''}" data-act="move">Move</button><button class="btn" data-act="remove">Remove</button><button class="btn" data-act="undo" ${undo.length ? '' : 'disabled'}>Undo</button></div>
     ${together(found)}
     <h3>Type of pain</h3>${chips('types', TYPES, s.types)}
     <h3 id="sevl">Severity, 0 to 10</h3><div class="sev" role="group" aria-labelledby="sevl">${Array.from({ length: 11 }, (_, i) => `<button data-sev="${i}" aria-pressed="${s.severity === i}">${i}</button>`).join('')}</div>
@@ -167,6 +169,7 @@ async function chooseLayer(l) {
 $('layer').addEventListener('click', e => { if (e.target.dataset.v) chooseLayer(e.target.dataset.v); });
 $('turn').addEventListener('click', e => { if (e.target.dataset.v) viewer.turn(DIRS[e.target.dataset.v]); });
 $('sex').addEventListener('click', e => { if (e.target.dataset.v) setSex(e.target.dataset.v); });
+$('panel').addEventListener('toggle', e => { if (e.target.classList?.contains('deeper')) deeper = e.target.open; }, true);
 $('home').addEventListener('click', () => { viewer.home(viewer.facing().back ? DIRS.back : DIRS.front); hint(); });
 $('ptools').addEventListener('click', e => { const v = e.target.dataset.v; if (v === 'whole') { viewer.home(viewer.facing().back ? DIRS.back : DIRS.front); hint(); } if (v === 'turn') viewer.turn(viewer.facing().back ? DIRS.front : DIRS.back); });
 $('hand').addEventListener('click', () => { moving = false; viewer.setMode('mark'); chooseLayer('skin'); $('panel').innerHTML = ''; $('tip').classList.remove('on'); patient.enter(); viewer.home(DIRS.front); onView(viewer.facing()); hint(); });

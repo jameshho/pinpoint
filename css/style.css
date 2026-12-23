@@ -83,3 +83,6 @@ fieldset{border:0;margin:24px 0 0;padding:0}legend{font-size:19px;font-weight:60
 .patient.pfull .stage{display:none}.patient.pfull .pbody{border:0;max-height:none;flex:1;padding-bottom:24px}.patient.pfull .phead{background:var(--card)}
 .patient:not(.pfull) .phead h2{font-size:23px;margin-top:0}.patient:not(.pfull) .phead .lead{font-size:16px;margin-top:2px}}
 @media(min-width:600px) and (max-width:860px){.pgrid{grid-template-columns:repeat(3,1fr)}.phead,.pbody{padding-left:32px;padding-right:32px}}
+.hint:empty{display:none}
+.deeper{margin-top:10px;font-size:14px}.deeper summary{cursor:pointer;color:var(--accent);padding:4px 0;width:max-content}.deeper dl{margin-top:4px}
+.acts{gap:5px}.acts .btn{padding:7px 8px;font-size:14px}
