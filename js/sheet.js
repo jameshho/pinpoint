@@ -1,7 +1,7 @@
 // The export sheet, laid out once and written as a PNG or as a PDF with real, selectable text.
 const W = 612, H = 792, M = 40; // US Letter, in points
 const measure = (() => { const g = document.createElement('canvas').getContext('2d'); return (t, size, bold) => { g.font = `${bold ? 'bold ' : ''}${size}px Helvetica, Arial`; return g.measureText(t).width; }; })();
-function wrap(text, width, size, bold) { const out = []; for (const para of text.split('\n')) { let line = ''; for (const w of para.split(' ')) { const next = line ? `${line} ${w}` : w; if (measure(next, size, bold) > width && line) { out.push(line); line = w; } else line = next; } out.push(line); } return out; }
+function wrap(text, width, size, bold) { const out = []; for (const para of text.split('\n')) { let line = ''; for (const w of para.split(' ')) { const next = line ? `${line} ${w}` : w; if (measure(next, size, bold) <= width) { line = next; continue; } if (line) out.push(line); line = w; /* a word longer than the line, such as a link */ while (measure(line, size, bold) > width) { let n = line.length; while (n > 1 && measure(line.slice(0, n), size, bold) > width) n--; out.push(line.slice(0, n)); line = line.slice(n); } } out.push(line); } return out; }
 
 /** ops: {t:'text'|'img'|'rule', page, x, y, ...}; y runs down from the top. */
 export function layout({ title, date, views, sections, footer }, onePage) {
