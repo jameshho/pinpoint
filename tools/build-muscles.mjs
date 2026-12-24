@@ -211,7 +211,7 @@ function names(sex, body, muscles, stops) {
   return { list, lists, ids, counts: { corners: n, named, held } };
 }
 
-export { names, sourcePlaces, appPlaces, app, upperSource, lowerSource, fitUpper, fitLower, tuck, report, cached, join, CACHE, SEXES, marks };
+export { names, outside, lighten, compact, sourcePlaces, appPlaces, app, upperSource, lowerSource, fitUpper, fitLower, tuck, report, cached, join, CACHE, SEXES, marks };
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   const upper = upperSource(), lower = Object.fromEntries(SEXES.map(s => [s, lowerSource(s)])); console.log('sources:', upper.muscles.length, 'parts,', upper.muscles.reduce((s, m) => s + m.idx.length / 3, 0), 'triangles;', SEXES.map(s => `${s} legs ${lower[s].muscles.reduce((t, m) => t + m.idx.length / 3, 0)}`).join(', '));
   const fit = {}; for (const sex of SEXES) {

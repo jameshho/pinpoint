@@ -50,10 +50,21 @@ function parseObj(text) {
   const pos = [], idx = []; for (const l of text.split('\n')) if (l.startsWith('v ')) { const a = l.trim().split(/\s+/); pos.push(a[1] / 1e3, a[3] / 1e3, -a[2] / 1e3); } else if (l.startsWith('f ')) { const a = l.trim().split(/\s+/).slice(1).map(s => parseInt(s, 10) - 1); for (let i = 2; i < a.length; i++) idx.push(a[0], a[i - 1], a[i]); }
   return { pos, idx };
 }
-export function bodyParts() {
+function partReader() {
   const file = zip(need(path.join(BP3D, 'BodyParts3D_3.0_obj_99.zip'), 'The BodyParts3D muscle set')), ids = new Map(fs.readFileSync(need(path.join(BP3D, 'parts_list_e.txt'), 'The BodyParts3D list of parts'), 'utf8').split('\n').map(l => l.trim().split('\t').reverse()));
   const read = names => { const pos = [], idx = []; for (const n of names.split('|')) { const id = ids.get(n), text = id && file(`${id}.obj`); if (!text) throw new Missing(`BodyParts3D has no "${n}"`); const p = parseObj(text.toString('latin1')), base = pos.length / 3; for (const v of p.pos) pos.push(v); for (const i of p.idx) idx.push(base + i); } return { pos, idx }; };
-  const muscles = []; for (const [name, from] of Object.entries(UPPER)) if (from.includes('~')) for (const side of ['Left', 'Right']) muscles.push({ name, side, ...read(from.replaceAll('~', side.toLowerCase())) }); else muscles.push({ name, side: '', ...read(from) });
+  return read;
+}
+/** The bones of the foot, hand and arm that the app's bodies don't have: name in the app: name in the source. ~ stands for left or right. Laid in place by tools/build-limb-bones.mjs. */
+const FINGERS = ['index', 'middle', 'ring', 'little'], TOES = ['second', 'third', 'fourth', 'little'];
+export const FOOT_BONES = { talus: '~ talus', calcaneus: '~ calcaneus', navicular: 'navicular bone of ~ foot', cuboid: '~ cuboid bone', 'medial cuneiform': '~ medial cuneiform bone', 'intermediate cuneiform': '~ intermediate cuneiform bone', 'lateral cuneiform': '~ lateral cuneiform bone', ...Object.fromEntries([1, 2, 3, 4, 5].map(i => [`${ORD[i - 1]} metatarsal`, `~ ${ORD[i - 1]} metatarsal bone`])),
+  'proximal phalanx of the big toe': 'proximal phalanx of ~ big toe', 'distal phalanx of the big toe': 'distal phalanx of ~ big toe', ...Object.fromEntries(TOES.flatMap(t => ['proximal', 'middle', 'distal'].map(k => [`${k} phalanx of the ${t} toe`, `${k} phalanx of ~ ${t} toe`]))), 'sesamoid bones of the big toe': 'sesamoid bone of ~ foot' };
+export const ARM_BONES = { humerus: '~ humerus', radius: '~ radius', ulna: '~ ulna', ...Object.fromEntries(['scaphoid', 'lunate', 'triquetral', 'pisiform', 'trapezium', 'trapezoid', 'capitate', 'hamate'].map(b => [b === 'triquetral' ? 'triquetrum' : b, `~ ${b}`])), ...Object.fromEntries([1, 2, 3, 4, 5].map(i => [`${ORD[i - 1]} metacarpal`, `~ ${ORD[i - 1]} metacarpal bone`])),
+  'proximal phalanx of the thumb': 'proximal phalanx of ~ thumb', 'distal phalanx of the thumb': 'distal phalanx of ~ thumb', ...Object.fromEntries(FINGERS.flatMap(t => ['proximal', 'middle', 'distal'].map(k => [`${k} phalanx of the ${t} finger`, `${k} phalanx of ~ ${t} finger`]))) };
+/** Those bones, with the skin and the lower leg of the same man to find their place by: { 'Left talus': {pos, idx}, … }. */
+export function limbParts() { const read = partReader(), out = { skin: read('skin') }; for (const S of ['Left', 'Right']) for (const [k, v] of Object.entries({ ...FOOT_BONES, ...ARM_BONES, tibia: '~ tibia', fibula: '~ fibula' })) out[`${S} ${k}`] = read(v.replace('~', S.toLowerCase())); return out; }
+export function bodyParts() {
+  const read = partReader(), muscles = []; for (const [name, from] of Object.entries(UPPER)) if (from.includes('~')) for (const side of ['Left', 'Right']) muscles.push({ name, side, ...read(from.replaceAll('~', side.toLowerCase())) }); else muscles.push({ name, side: '', ...read(from) });
   return { muscles, guide: Object.fromEntries(Object.entries(GUIDE).map(([k, v]) => [k, read(v)])) };
 }
 

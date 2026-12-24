@@ -11,7 +11,7 @@ const ORGAN = [[/lung/i, 0xe7a5a0], [/liver/i, 0x8e4436], [/gallbladder|bile/i, 
 const COLOR = { bones: 0xf1e9d8, joints: 0x7db2c4, arteries: 0xc3363a, veins: 0x4a6fb5, nerves: 0xe2b93b, skin: 0xe6bfa8 };
 const SHOW = { skin: [], derm: [], muscles: ['muscles', 'bones'], bones: ['bones', 'joints', 'nerves'], organs: ['organs'], vessels: ['arteries', 'veins'] };
 // The model files each layer needs. They are fetched the first time the layer is chosen.
-const FILES = { muscles: ['muscles', 'bones'], bones: ['bones'], organs: ['organs', 'heart'], vessels: ['vessels', 'heart'] };
+const FILES = { muscles: ['muscles', 'bones', 'limbbones'], bones: ['bones', 'limbbones'], organs: ['organs', 'heart'], vessels: ['vessels', 'heart'] };
 /** Reds that differ enough to tell neighbouring muscles apart. Left and right get the same one. */
 const tones = {}, muscleColor = name => tones[name = name.replace(/^(Left|Right) /, '').toLowerCase()] ??= (i => new THREE.Color().setHSL((.985 + i * .618 % 1 * .04) % 1, .36 + i * .382 % 1 * .2, .37 + i * .755 % 1 * .2).getHex())(Object.keys(tones).length + 1);
 const NEAR = 1.9, BRUSH = 20;   // closer than NEAR metres counts as zoomed in; BRUSH is the radius of the brush in screen pixels
@@ -123,7 +123,7 @@ export class Viewer {
   highlight(name) { const m = this.body.meshes.find(x => x.userData.name === name); if (!m) return;
     // A deep muscle would stay hidden behind the others, so those turn to glass until a layer is chosen again.
     if (m.userData.layer === 'muscles') { for (const x of this.body.meshes) if (x.userData.layer === 'muscles') { x.material.emissive.setHex(0); this.fade(x, x !== m); } m.material.emissive.setHex(0x7a3a00); const c = m.geometry.boundingSphere; this.fly(c.center.toArray(), Math.max(.55, c.radius * 5), this.sideOf(c.center)); this.dirty = true; return; }
-    m.visible = true; m.material.emissive.setHex(0x9a5a00); m.geometry.boundingBox || m.geometry.computeBoundingBox(); const c = m.geometry.boundingSphere; this.fly(c.center.toArray(), Math.max(.55, c.radius * 6), this.facing().back && /vertebra|Sacrum|Coccyx/.test(name) ? [0, 0, -1] : /vertebra|Sacrum|Coccyx|kidney/.test(name) ? [0, 0, -1] : [0, 0, 1]); }
+    m.visible = true; m.material.emissive.setHex(0x9a5a00); m.geometry.boundingBox || m.geometry.computeBoundingBox(); const c = m.geometry.boundingSphere; this.fly(c.center.toArray(), Math.max(c.radius < .03 ? .3 : .55, c.radius * 6), this.facing().back && /vertebra|Sacrum|Coccyx/.test(name) ? [0, 0, -1] : /vertebra|Sacrum|Coccyx|kidney/.test(name) ? [0, 0, -1] : [0, 0, 1]); }
 
   /* camera */
   wholePose(dir = null) { const d = dir ? V(dir) : this.camera.position.clone().sub(this.controls.target).normalize(), t = new THREE.Vector3(MIDLINE[this.body?.sex || 'male'], this.body?.sex === 'female' ? .06 : .02, -.02), half = Math.tan(this.camera.fov * Math.PI / 360), h = this.el.clientHeight || 1, room = Math.max(.5, (h - 40 - 60) / h), dist = Math.max(.97 / half / room, .58 / half / this.camera.aspect * 1.13);

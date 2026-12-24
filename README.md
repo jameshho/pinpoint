@@ -14,7 +14,7 @@ On a small screen the first tap at a joint comes closer and the next one marks, 
 
 **Painting an area:** press Paint under the body and colour in where it hurts, on the clinician's or the patient's screen. It shows in the image and the PDF, and the summary names the places it covers,
 always as "roughly". Close up, labels name the patient's own left and right, and the bony points stand out and carry labelled dots: a tap on a dot marks exactly that place. The shading at the feet, hands and arms follows the
-landmark list, because the models have no bones there.
+landmark list.
 
 **Often goes with:** right on a place, the clinician sees what pain there commonly goes with and what can look the same, each with its source (`js/common.js`). Not a diagnosis.
 
@@ -32,6 +32,9 @@ the main place, orange for where it can also be felt. Clinician only. 13 organs,
 The muscles of the head, trunk and arms are one man's (BodyParts3D), reshaped to fit each body, so on the female body they are a man's muscles too. The hips, thighs and calves
 come from scans of the same two people as the bodies. Where the fit isn't sure enough, no muscle is named: nothing is better than a wrong name.
 
+**Bones:** the bodies came without bones in the feet, hands and arms. Those are one man's (BodyParts3D): 57 on each side, moved, turned and resized to fit each body but never bent, so on the female body
+they are a man's bones too. They are approximate; a test keeps them inside the skin and near the places named after them. They load with the Bones or Muscles layer (585 KB, 346 KB zipped), never before.
+
 **Loading:** a light body comes first and can be tapped straight away; the detailed skin replaces it a moment later, and muscles, bones, organs and vessels are
 fetched when chosen. On a 5 Mbit/s line the first tap is possible after about 1.2 seconds (it was 11.2).
 
@@ -46,18 +49,20 @@ The repository is public.
 - Muscles are approximate. None are named at the bony points of the elbow and the muscle origins there, at much of the wrist and its edges, at the outer hamstring tendon and the fibular neck on
   some sides, in part of the armpit, and in part of the chest under the breast, because the fit disagreed with what is known to be there. The feet have no muscles, nor is there a fibularis brevis. The supraspinatus tendon is missing from
   the names at the shoulder, and the hamstring origin at the sit bone.
-- The models have no skull, ribs, arm, hand or foot bones, and no stomach. The wording for those areas comes from
-  the landmark list instead. Toes are not separated.
+- The models have no skull, ribs, collarbone or shoulder blade, and no stomach. The wording for those areas comes from
+  the landmark list instead, and so does the wording at the feet, hands and arms, where the bones are only shown. The skin's toes are not separated.
+- The fitted foot bones and the places on the skin disagree in the midfoot: the three places at the tarsometatarsal joints lie 1.5 to 3 cm in front of the bones' joints, and the navicular on the inner side about
+  2 cm below its bone. The bones agree with the foot they came from. In the hand the knuckles follow the places, so the metacarpals are up to a third too long and the finger bones too short. The olecranon lies about 2 cm under the skin, too deep.
 - Dermatomes and distances are approximate: the map follows the ASIA key points, and distances are measured on the reference body.
 - The connections between spots are a short list of taught patterns. Finding nothing doesn't mean the pains are unrelated, and a drawn spread isn't used.
-- It has not been reviewed by a clinician. That includes the everyday words (places, descriptions, warnings), the connection rules, and where the places sit: the models have no
-  foot, hand or arm bones, so the places there were set by eye on the skin.
+- It has not been reviewed by a clinician. That includes the everyday words (places, descriptions, warnings), the connection rules, and where the places sit: the places
+  at the feet, hands and arms were set by eye on the skin.
 
 ## Credits
 
 - Bodies: *3D Reference Organ Set* for Male v1.5 and Female v1.5, Human Reference Atlas / HuBMAP, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), based on
   the Visible Human Project. Simplified, grouped and recoloured here.
-- Muscles of the head, trunk and arms: BodyParts3D, © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
+- Bones of the feet, hands and arms, and muscles of the head, trunk and arms: BodyParts3D, © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
   Changed: reshaped to fit the bodies, simplified, merged and renamed.
 - Muscles of the hips and legs: Center for Orthopaedic Biomechanics, University of Denver, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: moved into place, simplified and renamed.
   Andreassen, T. E., Hume, D. R., Hamilton, L. D., Walker, K. E., Higinbotham, S. E., & Shelburne, K. B. "Three-dimensional lower extremity musculoskeletal geometry of the

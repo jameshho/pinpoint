@@ -7,7 +7,7 @@ import { unpack } from '../js/mesh.js';
 const MID = { male: -.003, female: -.013 }, out = {};
 // The two arms are not held quite the same way: small sideways corrections.
 const ARM = { male: { R: .004, L: .001 }, female: { R: .002, L: .010 } };
-// Heights of the elbow and wrist, and of a slice above and below each, for the direction of the arm. The arm's bones aren't in the models.
+// Heights of the elbow and wrist, and of a slice above and below each, for the direction of the arm. The arm's bones aren't in the models this tool reads.
 const ELBOW = { male: { y: .322, up: .40, down: .24, x: [.262, .24, .325] }, female: { y: .322, up: .40, down: .24, x: [.232, .215, .295] } };
 const WRIST = { male: { y: .118, up: .19, x: [.392, .35] }, female: { y: .104, up: .175, x: [.357, .32] } };
 const V = (...a) => new THREE.Vector3(...a), rad = d => d * Math.PI / 180;
