@@ -12,6 +12,8 @@ export function createPatient(app) {
   const head = document.getElementById('phead'), body = document.getElementById('pbody'), root = document.querySelector('.app'), { esc } = app;
   let hand = { ...FRESH }; try { hand = { ...FRESH, ...JSON.parse(sessionStorage.getItem(KEY)) }; } catch { /* start fresh */ }
   const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(hand)); } catch { /* private mode */ } };
+  // The warning always shows. The long credit for the body models opens with a tap, so the body gets the room.
+  const at = app.credit.indexOf('Body models:'), credit = `<div class="note credit">${app.credit.slice(0, at)}<details><summary>Body models and licences</summary>${app.credit.slice(at)}</details></div>`;
   const spots = () => app.state().spots, spot = () => spots()[hand.cur];
   const btn = (act, text, cls = '', more = '') => `<button class="big ${cls}" data-p="${act}" ${more}>${text}</button>`;
   const nav = (back, next, text = 'Next') => `<div class="pnav">${back ? btn('go', 'Back', '', `data-to="${back}"`) : ''}${next ? btn('go', text, 'primary', `data-to="${next}"`) : ''}</div>`;
@@ -51,7 +53,7 @@ export function createPatient(app) {
     const kept = !focus && document.activeElement?.closest('#pbody') && document.activeElement.dataset, [title, lead, html] = PAGES[hand.step]();
     root.classList.toggle('pfull', hand.step !== 'where' || !!hand.list);
     head.innerHTML = `<div class="ptop"><span>${STEP[hand.step] ? `Step ${STEP[hand.step]} of 3` : ''}</span>${hand.step === 'done' ? '' : '<button class="btn" data-p="go" data-to="done">Hand back</button>'}</div><h2 tabindex="-1">${esc(title)}</h2>${lead ? `<p class="lead">${esc(lead)}</p>` : ''}`;
-    body.innerHTML = `${html}<p class="note credit">${app.credit}</p>`; save();
+    body.innerHTML = `${html}${credit}`; save();
     if (focus) { head.querySelector('h2').focus({ preventScroll: true }); body.scrollTop = 0; scrollTo(0, 0); }
     else if (kept) [...body.querySelectorAll(`[data-p="${kept.p}"]`)].find(b => b.dataset.v === kept.v && b.dataset.k === kept.k && b.dataset.to === kept.to)?.focus({ preventScroll: true });
   }

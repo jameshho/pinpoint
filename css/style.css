@@ -98,4 +98,5 @@ fieldset{border:0;margin:24px 0 0;padding:0}legend{font-size:19px;font-weight:60
 .folds{margin-top:22px;border-top:1px solid var(--line)}.fold{border-bottom:1px solid var(--line)}.fold summary{display:flex;gap:14px;align-items:baseline;justify-content:space-between;padding:12px 0;min-height:44px;cursor:pointer;list-style:none;font-size:14px}.fold summary::-webkit-details-marker{display:none}
 .fold summary b{font-weight:600;flex:none}.fold summary span{color:var(--mute);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fold summary::after{content:"";flex:none;align-self:center;width:7px;height:7px;border:solid var(--mute);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-3px 3px 0 -4px}.fold[open] summary::after{transform:rotate(-135deg);margin-top:4px}.fold summary:hover b{color:var(--accent)}
 .fold summary span{margin-left:auto}.fold>:last-child{margin-bottom:16px}.fold h3:first-of-type{margin-top:4px}
+.credit summary{cursor:pointer;width:max-content;padding:6px 0;text-decoration:underline}
 @media(max-width:860px){.slist button{min-height:44px}}
