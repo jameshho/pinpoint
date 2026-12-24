@@ -41,7 +41,9 @@ export class Viewer {
     new ResizeObserver(() => this.resize()).observe(el); this.resize(); this.bindPointer();
     const loop = () => { requestAnimationFrame(loop); this.step(); this.brush(); if (this.controls.enabled) this.controls.update(); if (this.dirty) { this.dirty = false; this.render(); this.drawOver(); } this.findPoints(); }; loop();
   }
-  resize() { const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1; this.renderer.setSize(w, h, false); const k = this.renderer.getPixelRatio(); this.over.width = w * k; this.over.height = h * k; this.moved(); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.dirty = true; if (this.whole) this.camera.position.copy(this.wholePose().pos); }
+  resize() { const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1; this.renderer.setSize(w, h, false); const k = this.renderer.getPixelRatio(); this.over.width = w * k; this.over.height = h * k; this.moved(); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.dirty = true; if (this.whole) this.reframe(); }
+  /** The whole body fits the stage again: another size, or the other body. */
+  reframe() { const a = this.anim, p = this.wholePose(a ? a.p1.clone().sub(a.t1).normalize().toArray() : null); this.go(p.target, p.pos, true); if (a) { this.controls.enabled = this.mode !== 'spread'; this.cb.onView?.(this.facing()); } }
   /** Show a body. The simple skin comes first and can be tapped at once; the detailed one replaces it when it arrives. */
   async setBody(sex, marks, onProgress) {
     if (!this.bodies[sex]) {
@@ -49,7 +51,7 @@ export class Viewer {
       body.skin = body.touch = this.addPart(body, file.parts[0]); this.bodies[sex] = body; this.scene.add(body.group); skinShader(body.touch.material); this.skinOf(body); this.addDetail(body);
     }
     this.body = this.bodies[sex]; for (const k in this.bodies) this.bodies[k].group.visible = k === sex;
-    this.seen = []; this.moved(); this.show(); this.setAreas(this.areas);
+    this.seen = []; this.moved(); this.show(); this.setAreas(this.areas); if (this.whole) this.reframe();
   }
   /** The simple skin as js/paint.js wants it. */
   skinOf(body) { const a = body.touch.geometry.attributes; return body.simple ??= { pos: a.position.array, normal: a.normal.array, size: cornerSizes(a.position.array, body.touch.geometry.index.array) }; }
@@ -126,8 +128,8 @@ export class Viewer {
     m.visible = true; m.material.emissive.setHex(0x9a5a00); m.geometry.boundingBox || m.geometry.computeBoundingBox(); const c = m.geometry.boundingSphere; this.fly(c.center.toArray(), Math.max(c.radius < .03 ? .3 : .55, c.radius * 6), this.facing().back && /vertebra|Sacrum|Coccyx/.test(name) ? [0, 0, -1] : /vertebra|Sacrum|Coccyx|kidney/.test(name) ? [0, 0, -1] : [0, 0, 1]); }
 
   /* camera */
-  wholePose(dir = null) { const d = dir ? V(dir) : this.camera.position.clone().sub(this.controls.target).normalize(), t = new THREE.Vector3(MIDLINE[this.body?.sex || 'male'], this.body?.sex === 'female' ? .06 : .02, -.02), half = Math.tan(this.camera.fov * Math.PI / 360), h = this.el.clientHeight || 1, room = Math.max(.5, (h - 40 - 60) / h), dist = Math.max(.97 / half / room, .58 / half / this.camera.aspect * 1.13);
-    t.y -= 10 / h * 2 * half * dist;   // the hint on top and the buttons below take 40 and 60 pixels; the feet must stay free
+  wholePose(dir = null) { const female = this.body?.sex === 'female', d = dir ? V(dir) : this.camera.position.clone().sub(this.controls.target).normalize(), t = new THREE.Vector3(MIDLINE[this.body?.sex || 'male'], female ? .038 : 0, -.02), half = Math.tan(this.camera.fov * Math.PI / 360), h = this.el.clientHeight || 1, room = Math.max(.5, (h - 40 - 60) / h), dist = Math.max((female ? .87 : .955) / half / room, .58 / half / this.camera.aspect * 1.13);
+    t.y -= 10 / h * 2 * half * dist;   // the hint on top and the buttons below take 40 and 60 pixels; the feet must stay free. The first number is half the height of that body, with a little air
     return { target: t, pos: t.clone().add(d.multiplyScalar(dist)) }; }
   home(dir = [0, 0, 1], now = false) { const p = this.wholePose(dir); this.whole = true; this.go(p.target, p.pos, now); }
   /** exact: stand at just that distance, also on a narrow screen. */
