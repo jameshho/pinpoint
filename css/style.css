@@ -88,3 +88,10 @@ fieldset{border:0;margin:24px 0 0;padding:0}legend{font-size:19px;font-weight:60
 .hint:empty{display:none}
 .deeper{margin-top:10px;font-size:14px}.deeper summary{cursor:pointer;color:var(--accent);padding:4px 0;width:max-content}.deeper dl{margin-top:4px}
 .acts{gap:5px}.acts .btn{padding:7px 8px;font-size:14px}
+/* from an organ to where its pain is felt */
+.organh{clear:both;padding-top:14px}.note.first{margin:0 0 10px}.felt::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--pain);margin-right:8px}.felt.also::before{background:#d97800}
+.note a{color:inherit}
+.spots .words{float:none;margin:0 0 0 auto}.spots .words button{width:auto;height:auto;border:0;border-radius:7px;background:none;color:var(--mute);font-weight:400}.spots .words button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:550}
+.folds{margin-top:22px;border-top:1px solid var(--line)}.fold{border-bottom:1px solid var(--line)}.fold summary{display:flex;gap:14px;align-items:baseline;justify-content:space-between;padding:12px 0;min-height:44px;cursor:pointer;list-style:none;font-size:14px}.fold summary::-webkit-details-marker{display:none}
+.fold summary b{font-weight:600;flex:none}.fold summary span{color:var(--mute);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fold summary::after{content:"";flex:none;align-self:center;width:7px;height:7px;border:solid var(--mute);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-3px 3px 0 -4px}.fold[open] summary::after{transform:rotate(-135deg);margin-top:4px}.fold summary:hover b{color:var(--accent)}
+.fold summary span{margin-left:auto}.fold>:last-child{margin-bottom:16px}.fold h3:first-of-type{margin-top:4px}

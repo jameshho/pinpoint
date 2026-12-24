@@ -2,6 +2,7 @@ import { Viewer } from './viewer.js';
 import { BY_ID, REGIONS, describe, dermatome, label, cap, search, sideOf } from './anatomy.js';
 import { TYPES, ONSET, DURATION, PATTERN, AGES, symptomsFor, summary, plainSummary, questions, regionTitle, linkText, dropFromLinks, say, ASKING } from './clinical.js';
 import { connections } from './connections.js';
+import { organsFor, organOf, places } from './referred.js';
 import { createPatient } from './patient.js';
 import { plainSpot, PART, plainTitle, plainWhere, plainWhat, plainNerve, plainMuscles, plainPart } from './plain.js';
 import { layout, toCanvas, toPdf } from './sheet.js';
@@ -12,7 +13,7 @@ const DIRS = { front: [0, 0, 1], back: [0, 0, -1], right: [-1, 0, 0], left: [1, 
 const LOOK = { head: [.62, 'front'], neck: [.55, 'front'], shoulder: [.62, 'front'], arm: [.6, 'front'], elbow: [.42, 'front'], forearm: [.55, 'front'], hand: [.48, 'front'], chest: [.85, 'front'], 'upper back': [.95, 'back'], abdomen: [.95, 'front'], 'lower back': [.85, 'back'], hip: [.85, 'front'], thigh: [.85, 'front'], knee: [.52, 'front'], 'lower leg': [.8, 'front'], foot: [.55, 'front'] };
 const blank = () => ({ sex: 'female', age: '', spots: [], active: 0, symptoms: [], flags: [], summaryEdit: null, question: 0, questionEdit: null, links: { travel: null, start: null } });
 
-let state = blank(), marks = {}, viewer, undo = [], moving = false, patient;
+let state = blank(), marks = {}, viewer, undo = [], moving = false, patient, organ = null;   // organ: the one whose pain is shown, or null. Never part of the case
 try { const s = JSON.parse(sessionStorage.getItem(KEY)); if (s?.spots) state = { ...blank(), ...s }; } catch { /* start fresh */ }
 const M = () => marks[state.sex], parts = () => [...(viewer.body?.catalog || []).map(([name, layer]) => ({ name, layer })), ...(viewer.body?.muscleNames?.parts || []).map(name => ({ name, layer: 'muscles' }))];
 // The words of this page: medical, or everyday. Only what is shown changes; the case itself always keeps the medical words.
@@ -42,8 +43,8 @@ function look(region, k = 'R', at = null) {
 /* ── stage ── */
 // At the joints two places can be a centimetre apart. Where a centimetre is too small on this screen to hit with a finger, the first tap comes closer and the next one marks.
 const FINE = ['shoulder', 'elbow', 'hand', 'knee', 'foot'], ENOUGH = 22, CLOSE = 32;
-function hint(t) { $('hint').textContent = t || (!patient?.on && !moving && viewer?.mode !== 'spread' && !viewer?.whole && state.spots.length ? '' : patient?.on ? (viewer?.whole ? 'Tap a body part. Drag to turn the body.' : 'Tap the exact spot.') : moving ? 'Tap the new place for this spot.' : viewer?.mode === 'spread' ? 'Drag on the body from the spot to where the pain goes.' : viewer?.whole ? 'Drag to rotate. Tap a body part to zoom in.' : 'Tap the exact spot. Drag to rotate, pinch or scroll to zoom.'); }
-function onTap(h) { if (patient.on && patient.hand.step !== 'where') return; if (viewer.whole || viewer.distance() > 1.9) { const d = describe(h.p, h.n, state.sex, M()); const [dist] = LOOK[d.region]; viewer.fly(h.p, dist * 1.05, [h.n[0] * .4, 0, h.n[2] < 0 ? -1 : 1]); setTimeout(hint, 30); return; }
+function hint(t) { $('hint').textContent = t || (organ && !patient?.on ? (places(organ, state.sex, M()).some(x => x.q[5] < -.3) ? 'Some places are on the back. Drag to turn the body.' : 'Drag to turn the body, or choose a place in the list.') : !patient?.on && !moving && viewer?.mode !== 'spread' && !viewer?.whole && state.spots.length ? '' : patient?.on ? (viewer?.whole ? 'Tap a body part. Drag to turn the body.' : 'Tap the exact spot.') : moving ? 'Tap the new place for this spot.' : viewer?.mode === 'spread' ? 'Drag on the body from the spot to where the pain goes.' : viewer?.whole ? 'Drag to rotate. Tap a body part to zoom in.' : 'Tap the exact spot. Drag to rotate, pinch or scroll to zoom.'); }
+function onTap(h) { if (organ && !patient.on) { toast('Close the organ first to mark a spot.'); return; } if (patient.on && patient.hand.step !== 'where') return; if (viewer.whole || viewer.distance() > 1.9) { const d = describe(h.p, h.n, state.sex, M()); const [dist] = LOOK[d.region]; viewer.fly(h.p, dist * 1.05, [h.n[0] * .4, 0, h.n[2] < 0 ? -1 : 1]); setTimeout(hint, 30); return; }
   if (viewer.scale(h.p) < ENOUGH && FINE.includes(describe(h.p, h.n, state.sex, M()).region)) { const f = viewer.facing(), up = Math.abs(h.n[1]) > .8; viewer.fly(h.p, Math.max(.18, viewer.scale(h.p, 1) / CLOSE), up ? [h.n[0], h.n[1], f.z * .4] : [f.x + h.n[0], (f.y + h.n[1]) / 2, f.z + h.n[2]], true); setTimeout(() => hint('Closer now. Tap the exact spot.'), 30); return; }
   if (patient.on) patient.tap(h); else placeSpot(h); }
 function onHover(h, e) { const t = $('tip'); if (!h || !M()) { t.classList.remove('on'); return; } const d = describe(h.p, h.n, state.sex, M()), r = $('canvas').getBoundingClientRect(); t.textContent = patient.on ? (viewer.whole ? PART[d.region] : plainSpot(d)) : viewer.whole ? T(`${d.side === 'M' ? '' : (d.side === 'R' ? 'Right ' : 'Left ')}${d.side === 'M' ? regionTitle(d.region) : label(d.region)}`, PART[d.region]) : viewer.layer === 'derm' ? `${d.dermatome}: ${titleOf(d)}` : titleOf(d); t.style.left = `${Math.min(r.width - 90, Math.max(90, e.clientX - r.left))}px`; t.style.top = `${e.clientY - r.top}px`; t.classList.add('on'); }
@@ -82,45 +83,63 @@ function facts(s) {
   return all(row(s.d.over ? 'Structures here' : 'Structures nearby', cap(s.d.under)) + row('Dermatome', `${s.d.dermatome} (approximate)`) + (s.spread ? row('Spreads to', `${s.spread.title} (${s.spread.dermatome})`) : ''),
     (has(s.muscles) ? row('Muscles here', `${cap(s.muscles.join(', '))} (outermost first, approximate)`) : '') + (has(s.inside) ? row('Beneath, in the model', s.inside.join(', ')) : '')); }
 function onDetail() { fill(); save(); const s = state.spots[state.active], el = $('facts'), t = $('summary'); if (s && el) el.outerHTML = facts(s); if (t && state.summaryEdit === null) t.value = notes(); if (box.value) results(); }
+/** A question that can wait: one row that says what was chosen, and opens to the choices. Red flags are never folded. */
+const open = new Set(), fold = (id, title, chosen, body) => `<details class="fold" data-fold="${id}" ${open.has(id) ? 'open' : ''}><summary><b>${title}</b><span>${esc(chosen.filter(Boolean).join(', ')) || 'Add'}</span></summary>${body}</details>`;
+const picked = (list, name) => list.filter(Boolean).map((x, i) => { const t = T(x, say(x, name)); return i ? t : cap(t); });
 const nums = a => a.map(i => i + 1).join(', ').replace(/, (\d+)$/, ' and $1');
 /** What several spots could have in common, for the clinician. Urgent ones go above everything else. */
 function together(found) {
   const told = linkText(state), rest = found.filter(x => !x.urgent); if (!told && !rest.length) return '';
   return `<section class="links" aria-labelledby="linksh"><h3 id="linksh">Do the spots belong together?</h3>${told ? `<p>${esc(told)}</p>` : ''}${rest.length ? `<ul>${rest.map(x => `<li><b>Spots ${nums(x.spots)}: ${esc(T(x.title, x.plain[0]))}</b><span>${esc(T(x.why, x.plain[1]))}</span></li>`).join('')}</ul><p class="note">Things to consider, not a diagnosis.</p>` : ''}</section>`;
 }
+/* ── from an organ to where its pain is felt ── */
+const ORGAN = o => T(o.name, o.everyday || o.name);
+async function showOrgan(o) { organ = o; moving = false; viewer.setMode('mark'); draw(); $('panel').scrollTop = 0; $('panel').focus({ preventScroll: true }); scrollTo(0, 0); viewer.home(DIRS.front); hint(); await chooseLayer(o.layer); }
+function closeOrgan() { if (!organ) return; organ = null; viewer.drawPads([]); chooseLayer('skin'); draw(); hint(); }
+function organPanel() {
+  const o = organ, all = places(o, state.sex, M()), [here, there] = o.heads || ['Felt here', 'Can also be felt here'], list = (main, title) => { const some = all.filter(x => x.main === main); return some.length ? `<h3 class="felt ${main ? '' : 'also'}">${title}</h3><div class="parts">${some.map(x => `<button data-place="${all.indexOf(x)}">${esc(cap(T(x.medical, x.everyday)))}</button>`).join('')}</div>` : ''; };
+  return `<button class="btn" data-act="closeorgan">Back</button>${wordSwitch()}<h2 class="organh">Where ${esc(ORGAN(o).toLowerCase())} pain is felt</h2>${o.urgent ? `<p class="warn">${esc(T(...o.urgent))}</p>` : ''}<p class="desc">${esc(T(o.why, o.plain))}</p>
+    ${list(true, here)}${list(false, there)}
+    <p class="note">The typical pattern, not a diagnosis: pain can be felt elsewhere, or not at all. Not reviewed by a clinician. Source: ${[o.source, o.more].filter(Boolean).map(x => `<a href="${x.url}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>`).join(', ')}.</p>
+    <h3>Another organ</h3>${organChips()}<p class="note credit">${CREDIT}</p>`;
+}
+const organChips = () => `<div class="chips" data-organs>${organsFor(state.sex).map(o => `<button data-organ="${o.id}" aria-pressed="${organ === o}">${esc(ORGAN(o))}</button>`).join('')}</div>`;
 let rung = ''; // read out only when the warnings change, not on every tap
 function alarms(found) { const now = found.filter(x => x.urgent), ids = now.map(x => x.id + x.spots).join(), fresh = ids !== rung; rung = ids; return now.map(x => `<p class="warn alarm" tabindex="-1"${fresh ? ' role="alert"' : ''}><b>Spots ${nums(x.spots)}. Consider: ${esc(T(x.title, x.plain[0]))}.</b> ${esc(T(x.why, x.plain[1]))} ${T('Consider urgent assessment before looking anything up.', 'Consider getting this checked urgently, before looking anything up.')}</p>`).join(''); }
 function draw() {
   fill();
   viewer?.drawMarks(state.spots, state.active); if (patient?.on) { patient.draw(); return; } const el = $('panel'), top = el.scrollTop, s = state.spots[state.active];
+  if (organ?.sex && organ.sex !== state.sex) { closeOrgan(); return; }
+  if (organ && M()) { viewer.drawPads(places(organ, state.sex, M()).map(x => ({ p: x.q.slice(0, 3), n: x.q.slice(3), main: x.main }))); el.innerHTML = organPanel(); el.scrollTop = top; return; }
   if (!s) {
     el.innerHTML = `${wordSwitch()}<h2>Where does it hurt?</h2><p class="lead">Tap the body, search, or choose a part.</p><div class="parts">${REGIONS.map(r => `<button data-region="${r}">${esc(T(regionTitle(r), PART[r]))}</button>`).join('')}</div>
+      <h3>Or start from an organ</h3><p class="note first">See where its pain is typically felt.</p>${organChips()}
       ${undo.length ? '<div class="row"><button class="btn" data-act="undo">Undo</button></div>' : ''}<p class="note credit">${CREDIT}</p>`; return;
   }
   const opts = symptomsFor(state.spots.map(x => x.d.region), state.sex), qs = questions(state), q = qs[Math.min(state.question, qs.length - 1)], found = connections(state);
   el.innerHTML = `
-    <div class="spots">${state.spots.map((x, i) => `<button data-spot="${i}" aria-pressed="${i === state.active}" aria-label="Spot ${i + 1}: ${esc(titleOf(x.d))}">${i + 1}</button>`).join('')}<span>${state.spots.length > 1 ? `${state.spots.length} spots marked` : 'Tap again to add another spot'}</span></div>
+    <div class="spots">${state.spots.map((x, i) => `<button data-spot="${i}" aria-pressed="${i === state.active}" aria-label="Spot ${i + 1}: ${esc(titleOf(x.d))}">${i + 1}</button>`).join('')}<span>${state.spots.length > 1 ? `${state.spots.length} spots marked` : 'Tap to add another'}</span>${wordSwitch()}</div>
     ${alarms(found)}
-    ${wordSwitch()}<h2>${esc(titleOf(s.d))}</h2>
+    <h2>${esc(titleOf(s.d))}</h2>
     ${plain() ? `<p class="med">Medical: ${esc(s.d.title)}</p>${s.d.over ? '' : `<p class="desc">${esc(cap(plainWhere(s.d)))}.</p>`}` : `<p class="desc">Pain ${esc(s.d.where)}.</p>`}
     ${facts(s)}
     <div class="row acts"><button class="btn ${viewer.mode === 'spread' ? 'on' : ''}" data-act="spread">${s.path ? 'Redraw spread' : 'Draw spread'}</button>${s.path ? '<button class="btn" data-act="clearspread">Clear spread</button>' : ''}<button class="btn ${moving ? 'on' : ''}" data-act="move">Move</button><button class="btn" data-act="remove">Remove</button><button class="btn" data-act="undo" ${undo.length ? '' : 'disabled'}>Undo</button></div>
     ${together(found)}
     <h3>${T('Type of pain', 'How it feels')}</h3>${chips('types', TYPES, s.types)}
     <h3 id="sevl">${T('Severity, 0 to 10', 'How bad it is, 0 to 10')}</h3><div class="sev" role="group" aria-labelledby="sevl">${Array.from({ length: 11 }, (_, i) => `<button data-sev="${i}" aria-pressed="${s.severity === i}">${i}</button>`).join('')}</div>
-    <h3>How it started</h3>${chips('onset', ONSET, [s.onset])}
-    <h3>How long</h3>${chips('duration', DURATION, [s.duration])}
-    <h3>${T('Pattern', 'When it is better or worse')}</h3>${chips('pattern', PATTERN, s.pattern)}
-    <hr class="sep"><h3>${T('Other symptoms', 'Anything else')}</h3>${chips('symptoms', opts.symptoms, state.symptoms)}
     <h3>${T('Red flags', 'Warning signs')}</h3>${chips('flags', opts.flags, state.flags, 'flags')}
     ${state.flags.length ? `<p class="warn">${T('A red flag is selected. Consider urgent assessment before looking anything up.', 'A warning sign is selected. Consider getting this checked urgently, before looking anything up.')}</p>` : ''}
-    <h3>${T('Age group', 'Age')}</h3>${chips('age', AGES, [state.age])}
-    <hr class="sep"><h3><label for="summary">Summary for the notes</label></h3><textarea id="summary">${esc(state.summaryEdit ?? notes())}</textarea>
+    <div class="folds">${fold('time', 'How it started and how long', picked([s.onset, s.duration]), `<h3>How it started</h3>${chips('onset', ONSET, [s.onset])}<h3>How long</h3>${chips('duration', DURATION, [s.duration])}`)}
+    ${fold('pattern', T('Pattern', 'When it is better or worse'), picked(s.pattern), chips('pattern', PATTERN, s.pattern))}
+    ${fold('symptoms', T('Other symptoms', 'Anything else'), picked(state.symptoms), chips('symptoms', opts.symptoms, state.symptoms))}
+    ${fold('age', T('Age group', 'Age'), picked([state.age]), chips('age', AGES, [state.age]))}</div>
+    <h3><label for="summary">Summary for the notes</label></h3><textarea id="summary">${esc(state.summaryEdit ?? notes())}</textarea>
     <div class="row"><button class="btn" data-act="copysum">Copy summary</button><button class="btn" data-act="png">Save image</button><button class="btn" data-act="pdf">Save PDF</button><button class="btn" data-act="resetsum" ${state.summaryEdit === null ? 'hidden' : ''}>Undo my edits</button></div>
     <hr class="sep"><h3><label for="question">Ask OpenEvidence</label></h3><div class="chips" data-chips="question">${qs.map(([n], i) => `<button aria-pressed="${n === q[0]}" data-v="${i}">${esc(T(n, ASKING[n]))}</button>`).join('')}</div>
     <textarea id="question">${esc(state.questionEdit ?? q[1])}</textarea>
     <div class="row"><a class="btn primary" id="ask" href="${OE}" target="_blank" rel="noopener noreferrer">Copy question and open OpenEvidence</a></div>
     ${plain() ? '<p class="note">The question stays in medical words, because OpenEvidence is written for clinicians.</p>' : ''}<p class="note">OpenEvidence can’t receive a question through a link, so paste it in when the page opens. Leave out names and other identifying details.</p>
+    <div class="folds">${fold('organ', 'Look up an organ’s pain', ['See where it is felt'], `<p class="note first">Your spots stay as they are.</p>${organChips()}`)}</div>
     <div class="row end"><button class="btn" data-act="new">Start over</button></div><p class="note credit">${CREDIT}</p>`;
   el.scrollTop = top;
 }
@@ -147,6 +166,7 @@ const ACT = {
   move() { moving = !moving; viewer.setMode('mark'); draw(); hint(); },
   remove() { change(() => { const i = state.active; removeSpot(i); state.active = Math.max(0, i - 1); moving = false; }); viewer.setMode('mark'); hint(); },
   new() { change(() => { state = { ...blank(), sex: state.sex }; moving = false; }); viewer.setMode('mark'); viewer.home(); hint(); $('panel').scrollTop = 0; },
+  closeorgan() { closeOrgan(); },
   copysum() { copy($('summary').value, 'Summary copied.'); }, resetsum() { change(() => { state.summaryEdit = null; }, true); },
   png() { toCanvas(sheet(true)).toBlob(b => { download(b, `pain-location-${stamp()}.png`); toast('Image saved.'); }, 'image/png'); },
   pdf() { download(toPdf(sheet()), `pain-location-${stamp()}.pdf`); toast('PDF saved.'); },
@@ -156,6 +176,8 @@ $('panel').addEventListener('click', e => {
   if (b.id === 'ask') { copy($('question').value, 'Question copied. Paste it into OpenEvidence.'); return; }
   if (b.dataset.words) { if (b.dataset.words !== words) chooseWords(b.dataset.words); return; }
   if (b.dataset.act) return ACT[b.dataset.act]();
+  if (b.dataset.organ) return showOrgan(organsFor(state.sex).find(o => o.id === b.dataset.organ));
+  if (b.dataset.place) { scrollTo(0, 0); const x = places(organ, state.sex, M())[+b.dataset.place]; look(BY_ID[x.id].region, x.k, { p: x.q.slice(0, 3), n: x.q.slice(3) }); return; }
   if (b.dataset.region) { look(b.dataset.region); hint(); return; }
   if (b.dataset.spot) { state.active = +b.dataset.spot; save(); draw(); const t = state.spots[state.active]; look(t.d.region, t.d.k, t); hint(); return; }
   if (b.dataset.sev) return change(() => { s.severity = s.severity === +b.dataset.sev ? null : +b.dataset.sev; });
@@ -169,7 +191,7 @@ $('panel').addEventListener('input', e => { if (e.target.id === 'summary') { sta
 /* ── search ── */
 let found = [], pick = -1; const box = $('search'), res = $('results');
 function results() { found = search(box.value, state.sex, parts(), plain(), plainPart); pick = found.length ? 0 : -1; res.hidden = !box.value.trim(); box.setAttribute('aria-expanded', !res.hidden); res.innerHTML = found.length ? found.map((f, i) => `<li role="option" id="r${i}" aria-selected="${i === pick}" data-i="${i}"><span>${esc(f.text)}</span><small>${f.kind === 'spot' ? 'Mark' : 'Show'}</small></li>`).join('') : '<li class="none">Nothing found. Try a simpler word, like “knee”.</li>'; }
-function choose(i) { const f = found[i]; if (!f) return; box.value = ''; res.hidden = true; box.blur(); if (f.kind === 'spot') { moving = false; markLandmark(f.id, f.k); } else chooseLayer({ muscles: 'muscles', organs: 'organs', arteries: 'vessels', veins: 'vessels' }[f.layer] || 'bones').then(ok => { if (!ok) return; viewer.highlight(f.name); toast(`${f.text} is highlighted.`); setTimeout(hint, 30); }); }
+function choose(i) { const f = found[i]; if (!f) return; box.value = ''; res.hidden = true; box.blur(); if (f.kind === 'spot') { closeOrgan(); moving = false; markLandmark(f.id, f.k); } else if (!patient.on && organOf(f.name, state.sex)) showOrgan(organOf(f.name, state.sex)); else { closeOrgan(); chooseLayer({ muscles: 'muscles', organs: 'organs', arteries: 'vessels', veins: 'vessels' }[f.layer] || 'bones').then(ok => { if (!ok) return; viewer.highlight(f.name); toast(`${f.text} is highlighted.`); setTimeout(hint, 30); }); } }
 box.addEventListener('input', results); box.addEventListener('focus', () => { if (box.value) results(); }); box.addEventListener('blur', () => setTimeout(() => { res.hidden = true; }, 150));
 box.addEventListener('keydown', e => { if (e.key === 'Escape') { box.value = ''; res.hidden = true; } if (e.key === 'Enter') choose(pick); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); pick = (pick + (e.key === 'ArrowDown' ? 1 : -1) + found.length) % (found.length || 1); [...res.children].forEach((li, i) => li.setAttribute('aria-selected', i === pick)); box.setAttribute('aria-activedescendant', `r${pick}`); } });
 res.addEventListener('pointerdown', e => { const li = e.target.closest('[data-i]'); if (li) { e.preventDefault(); choose(+li.dataset.i); } });
@@ -179,15 +201,15 @@ res.addEventListener('pointerdown', e => { const li = e.target.closest('[data-i]
 async function chooseLayer(l) {
   $('about').hidden = true; press('layer', l); const wait = !viewer.has(l), body = viewer.body; if (wait) hint(`Loading the ${l}…`);
   try { await viewer.setLayer(l); } catch { if (viewer.layer === l && viewer.body === body) { viewer.setLayer('skin'); press('layer', 'skin'); hint(); toast(`The ${l} couldn’t be loaded. Check the connection and try again.`); } return false; }
-  if (viewer.layer !== l || viewer.body !== body) return false; $('about').hidden = l !== 'muscles'; if (wait) hint(); return true;
+  if (viewer.layer !== l || viewer.body !== body) return false; $('about').hidden = l !== 'muscles'; if (organ && organ.layer === l) viewer.only(organ.parts); if (wait) hint(); return true;
 }
 $('layer').addEventListener('click', e => { if (e.target.dataset.v) chooseLayer(e.target.dataset.v); });
 $('turn').addEventListener('click', e => { if (e.target.dataset.v) viewer.turn(DIRS[e.target.dataset.v]); });
 $('sex').addEventListener('click', e => { if (e.target.dataset.v) setSex(e.target.dataset.v); });
-$('panel').addEventListener('toggle', e => { if (e.target.classList?.contains('deeper')) deeper = e.target.open; }, true);
+$('panel').addEventListener('toggle', e => { if (e.target.classList?.contains('deeper')) deeper = e.target.open; const f = e.target.dataset?.fold; if (f) open[e.target.open ? 'add' : 'delete'](f); }, true);
 $('home').addEventListener('click', () => { viewer.home(viewer.facing().back ? DIRS.back : DIRS.front); hint(); });
 $('ptools').addEventListener('click', e => { const v = e.target.dataset.v; if (v === 'whole') { viewer.home(viewer.facing().back ? DIRS.back : DIRS.front); hint(); } if (v === 'turn') viewer.turn(viewer.facing().back ? DIRS.front : DIRS.back); });
-$('hand').addEventListener('click', () => { moving = false; viewer.setMode('mark'); chooseLayer('skin'); $('panel').innerHTML = ''; $('tip').classList.remove('on'); patient.enter(); viewer.home(DIRS.front); onView(viewer.facing()); hint(); });
+$('hand').addEventListener('click', () => { organ = null; viewer.drawPads([]); moving = false; viewer.setMode('mark'); chooseLayer('skin'); $('panel').innerHTML = ''; $('tip').classList.remove('on'); patient.enter(); viewer.home(DIRS.front); onView(viewer.facing()); hint(); });
 patient = createPatient({ state: () => state, change, esc, credit: CREDIT, home: () => { viewer.home(DIRS.front); hint(); }, announce: hint, mark: markLandmark, look: s => { look(s.d.region, s.d.k, s); hint(); },
   // A place added later isn't covered by an earlier "no" or "not sure".
   place: (h, at) => change(() => { putSpot(h, at); if (at === null) for (const k in state.links) if (state.links[k]?.a !== 'yes') state.links[k] = null; }), remove: i => change(() => removeSpot(i)),

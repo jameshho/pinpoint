@@ -5,6 +5,7 @@ Dev server: `pinpoint` in `.claude/launch.json`, port 8174. Tests: `node --test 
 
 - `js/landmarks.js`: the clinical landmarks and where they sit on each body. `js/anatomy.js`: point → words, dermatome, search. `js/clinical.js`: pain words,
   symptoms, red flags, summary and questions. `js/connections.js`: what several spots could have in common (clinician only; each rule names its basis).
+  `js/referred.js`: from an organ to where its pain is felt (clinician only; a place is only added when the page in `source` states it; `organ` in `js/app.js` is the one shown, never part of the case).
   `js/patient.js`: the patient's simple mode, `js/plain.js`: its everyday words. `js/viewer.js`: the 3D stage. `js/model.js`: fetches the models, `js/mesh.js`: unpacks them. `js/sheet.js`: PNG and PDF export. `js/app.js`: the page.
 - After changing `js/landmarks.js`, add its everyday name (`PLACE`) and description (`WHAT`) to `js/plain.js`, run `node tools/build-landmarks.mjs` (writes `models/landmarks.json`; `check` after it lists the closest
   pairs and writes nothing), then `build-beneath`, then the tests. No two places may be closer than 1 cm. The kinds of position (along the leg, round the knee, in % of the foot) are explained at the top of the file.
@@ -14,7 +15,7 @@ Dev server: `pinpoint` in `.claude/launch.json`, port 8174. Tests: `node --test 
 - Each body is cut into `models/{sex}-simple.bin` (light skin plus the list of parts), `-detail`, `-beneath`, `-bones`, `-organs`, `-heart` and `-vessels`. Only the first is needed
   for a tap. Every tap is measured on the simple skin (`body.touch`), also after the detailed one is shown, so a place never changes its wording. Keep it that way.
 - `-beneath.bin` holds the names of what lies under each corner of the detailed skin: run `node tools/build-beneath.mjs` (about 40 s) after rebuilding the models or moving landmarks.
-- The patient's screen never shows clinical or alarming text: `js/patient.js` must not import `clinical.js` or `connections.js` (a test checks). While it is on, the clinician's panel is emptied.
+- The patient's screen never shows clinical or alarming text: `js/patient.js` must not import `clinical.js`, `connections.js` or `referred.js` (a test checks). While it is on, the clinician's panel is emptied.
 - Muscles: `node --max-old-space-size=8000 tools/build-muscles.mjs [--cache folder] [--sex male]` (3 to 4 minutes; steps are cached, by default in the temp folder, so delete a cached step after changing its code or its sources) writes
   `-muscles.bin` and `-musclenames.bin` (which muscles lie under each corner of the detailed skin, outermost first). Run it after rebuilding the models or moving landmarks.
   `tools/muscle-sources.mjs` reads the sources, `tools/warp.mjs` has the maths. Sources, not in git: `models-src/bodyparts3d`, `models-src/denver-female`, `models-src/denver-male`.
@@ -25,4 +26,5 @@ Dev server: `pinpoint` in `.claude/launch.json`, port 8174. Tests: `node --test 
 - `tools/views.html?sex=male&view=front&c=x,y&h=height&m=1` shows a flat view with a coordinate grid and the landmarks, for placing new ones. `names=1`, `only=foot`, `side=R`, `cut=0` (clip away what is in front) and `at=x,y,z&turn=&tilt=` help at the joints.
 - Coordinates: metres, +x is the patient's left, +y up, +z front. The female body has six lumbar vertebrae, so her lumbosacral junction is at L6.
 - Keep the page's credit line: the licence requires it. Nothing typed or marked leaves the browser; the case is kept in `sessionStorage` only.
+- Optional questions sit in `fold()` rows that show what was chosen. Red flags are never folded.
 - No new dependencies without asking. `vendor/` is copied from the pinned `three` package.

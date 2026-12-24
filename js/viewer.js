@@ -21,7 +21,7 @@ export class Viewer {
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(26, 1, .02, 20); this.scene.add(this.camera);
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x9fb0c0, 1.55));
     const key = new THREE.DirectionalLight(0xffffff, 2); key.position.set(-1.2, 1.6, 1.2); this.camera.add(key);
-    this.marks = new THREE.Group(); this.scene.add(this.marks);
+    this.marks = new THREE.Group(); this.scene.add(this.marks); this.pads = new THREE.Group(); this.scene.add(this.pads);
     const c = this.controls = new OrbitControls(this.camera, r.domElement); c.enableDamping = true; c.dampingFactor = .12; c.minDistance = .16; c.maxDistance = 6; c.zoomToCursor = true; c.addEventListener('change', () => { this.dirty = true; cb.onView?.(this.facing()); });
     this.ray = new THREE.Raycaster(); this.dirty = true;
     new ResizeObserver(() => this.resize()).observe(el); this.resize(); this.bindPointer();
@@ -144,6 +144,17 @@ export class Viewer {
   /** Names of the muscles there, outermost first. null until they are known; empty where none is named. */
   muscles(p, n) { const b = this.body; if (!b?.muscleNames) return null; const a = b.skin.geometry.attributes, i = closest(a.position.array, a.normal.array, p, n); return i < 0 ? [] : b.muscleNames.at(i); }
 
+  /** Show only these parts of the current layer, a little lit up, inside the glass body. The next show() brings the others back. */
+  only(names) { const b = this.body; if (!b) return; for (const m of b.meshes) if (m !== b.skin && m.visible) { m.visible = names.includes(m.userData.name); if (m.visible) m.material.emissive.setHex(0x5a2a00); } this.dirty = true; }
+  /** Soft patches on the skin: [{p, n, main}]. Drawn for where an organ's pain is felt (js/referred.js). */
+  drawPads(list) {
+    for (const o of [...this.pads.children]) { o.material.map.dispose(); o.material.dispose(); this.pads.remove(o); }
+    for (const { p, n, main } of list) {
+      const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), rgb = main ? '214,40,57' : '217,120,0', f = g.createRadialGradient(64, 64, 4, 64, 64, 62); f.addColorStop(0, `rgba(${rgb},.95)`); f.addColorStop(.55, `rgba(${rgb},.6)`); f.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = f; g.fillRect(0, 0, 128, 128);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); m.position.set(...p); m.scale.setScalar(main ? .13 : .1); m.renderOrder = 8; m.userData.n = n; this.pads.add(m);
+    } this.dirty = true;
+  }
+
   /* marks */
   drawMarks(spots, active) {
     for (const o of [...this.marks.children]) { o.geometry?.dispose?.(); o.material?.dispose?.(); this.marks.remove(o); }
@@ -159,7 +170,7 @@ export class Viewer {
     this.marks.add(new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(8, pts.length * 3), size, 8), mat)); const cone = new THREE.Mesh(new THREE.ConeGeometry(size * 3.2, size * 8, 16), mat.clone()), end = pts.at(-1), dir = end.clone().sub(pts[Math.max(0, pts.length - 4)]).normalize();
     cone.position.copy(end); cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); this.marks.add(cone);
   }
-  render(cam = this.camera) { if (this.body?.labels?.visible) for (const m of this.body.labels.children) m.visible = V(m.userData.n).dot(cam.position.clone().sub(m.position).normalize()) > .3; for (const m of this.marks.children) if (m.isSprite) { const away = V(m.userData.n).dot(cam.position.clone().sub(m.position)) < 0; m.material.opacity = away ? (cam === this.camera ? .28 : 0) : 1; m.scale.setScalar(cam === this.camera ? .024 : .05); } this.renderer.render(this.scene, cam); }
+  render(cam = this.camera) { if (this.body?.labels?.visible) for (const m of this.body.labels.children) m.visible = V(m.userData.n).dot(cam.position.clone().sub(m.position).normalize()) > .3; for (const m of this.pads.children) m.material.opacity = V(m.userData.n).dot(cam.position.clone().sub(m.position).normalize()) > .12 ? 1 : 0; for (const m of this.marks.children) if (m.isSprite) { const away = V(m.userData.n).dot(cam.position.clone().sub(m.position)) < 0; m.material.opacity = away ? (cam === this.camera ? .28 : 0) : 1; m.scale.setScalar(cam === this.camera ? .024 : .05); } this.renderer.render(this.scene, cam); }
 
   /** Pictures for the export sheet. Each view: {center, dist, dir} or 'front' / 'back' for the whole body. */
   shoot(views) {
