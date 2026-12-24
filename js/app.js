@@ -118,7 +118,8 @@ function draw() {
   }
   const opts = symptomsFor(state.spots.map(x => x.d.region), state.sex), qs = questions(state), q = qs[Math.min(state.question, qs.length - 1)], found = connections(state);
   el.innerHTML = `
-    <div class="spots">${state.spots.map((x, i) => `<button data-spot="${i}" aria-pressed="${i === state.active}" aria-label="Spot ${i + 1}: ${esc(titleOf(x.d))}">${i + 1}</button>`).join('')}<span>${state.spots.length > 1 ? `${state.spots.length} spots marked` : 'Tap to add another'}</span>${wordSwitch()}</div>
+    <div class="spots"><span>${state.spots.length > 1 ? `${state.spots.length} spots marked` : 'Tap to add another'}</span>${wordSwitch()}</div>
+    ${state.spots.length > 1 ? `<div class="slist" role="group" aria-label="Spots">${state.spots.map((x, i) => `<button data-spot="${i}" aria-pressed="${i === state.active}"><b>${i + 1}</b><span>${esc(titleOf(x.d))}</span>${x.severity === null ? '' : `<small>${x.severity}/10</small>`}</button>`).join('')}</div>` : ''}
     ${alarms(found)}
     <h2>${esc(titleOf(s.d))}</h2>
     ${plain() ? `<p class="med">Medical: ${esc(s.d.title)}</p>${s.d.over ? '' : `<p class="desc">${esc(cap(plainWhere(s.d)))}.</p>`}` : `<p class="desc">Pain ${esc(s.d.where)}.</p>`}
