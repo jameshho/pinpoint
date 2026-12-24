@@ -4,7 +4,7 @@ A web page for showing where it hurts. Rotate a real 3D body (female or male), t
 the exact spot, and it writes the clinical wording for that place. Add the type of pain, symptoms and where it spreads,
 then copy a summary, save an image or PDF, or copy a ready-made question and open OpenEvidence.
 
-**Hand to patient** turns the page into three big steps in everyday words: tap where it hurts, pick how it feels, how bad is it.
+**Hand to patient** turns the page into five big steps in everyday words: tap where it hurts, pick how it feels, how bad is it, when and how it started, what makes it better or worse. The last two can be skipped.
 A patient can mark several places and say whether the pain travels between them and whether they started together. "Hand back" leads to
 a neutral page, and from there the clinician opens the clinical wording. There is a list to choose from instead of tapping, for keyboards and screen readers.
 

@@ -31,7 +31,7 @@ export class Viewer {
   constructor(el, cb) {
     this.el = el; this.cb = cb; this.bodies = {}; this.layer = 'skin'; this.mode = 'mark'; this.later = []; this.held = 0; this.areas = []; this.fields = new Map(); this.seen = []; this.words = 'medical'; this.who = 'Patient’s'; this.dots = true;
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    r.setPixelRatio(Math.min(devicePixelRatio, 2)); el.append(r.domElement); this.over = document.createElement('canvas'); this.over.className = 'over'; this.over.setAttribute('aria-hidden', 'true'); el.append(this.over);
+    r.setPixelRatio(Math.min(devicePixelRatio, 2)); el.append(r.domElement); this.cut = new THREE.Plane(new THREE.Vector3(0, 1, 0), 100); r.clippingPlanes = [this.cut]; this.over = document.createElement('canvas'); this.over.className = 'over'; this.over.setAttribute('aria-hidden', 'true'); el.append(this.over);
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(26, 1, .02, 20); this.scene.add(this.camera);
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x9fb0c0, 1.55));
     const key = new THREE.DirectionalLight(0xffffff, 2); key.position.set(-1.2, 1.6, 5.4); key.target.position.copy(key.position).negate(); key.add(key.target); this.camera.add(key);   // shines where the camera looks, so a close-up is lit like the whole body
@@ -145,6 +145,15 @@ export class Viewer {
     this.controls.target.lerpVectors(a.t0, a.t1, e); this.camera.position.setFromSpherical(s).add(this.controls.target); this.camera.lookAt(this.controls.target); this.dirty = true;
     this.moved(); if (k === 1) { this.anim = null; this.controls.enabled = this.mode !== 'spread'; this.cb.onView?.(this.facing()); }
   }
+  /** Close to one leg and looking across the other, the other one is left out, so the inner side can be seen and tapped. Costs nothing: the cut is always there, only far away. */
+  aside(cam, t, close) {
+    const mid = MIDLINE[this.body?.sex || 'male'], side = Math.sign(t.x - mid), marks = this.body?.marks, groin = marks ? marks.groin.R[1] : -9, on = close && t.y < groin - .05 && Math.abs(t.x - mid) > .02 && (cam.x - mid) * side < 0;
+    if (on) this.cut.set(V([side, 0, 0]), -side * mid); else this.cut.set(V([0, 1, 0]), 100);
+  }
+  /** The first point of the skin that a look meets, without what is left out. */
+  first() { return this.ray.intersectObject(this.body.touch).find(h => this.cut.distanceToPoint(h.point) >= 0); }
+  /** Which numbers have another part of the body in front of them, such as the other leg: those are drawn faint, or not at all in a picture. */
+  covered(cam) { for (const m of this.marks.children) if (m.isSprite) { const d = m.position.clone().sub(cam), far = d.length(); this.ray.set(cam, d.normalize()); const h = this.first(); m.userData.behind = !!h && h.distance < far - .02; } }
   /** How many screen pixels one centimetre of skin takes up at this point, from here or from `dist` metres away. */
   scale(p, dist = this.camera.position.distanceTo(V(p))) { return this.el.clientHeight / (2 * Math.tan(this.camera.fov * Math.PI / 360) * dist) / 100; }
   distance() { return this.camera.position.distanceTo(this.controls.target); }
@@ -153,7 +162,7 @@ export class Viewer {
   /* pointer */
   hit(e) {
     const r = this.renderer.domElement.getBoundingClientRect(), q = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
-    this.ray.setFromCamera(q, this.camera); const h = this.body && this.ray.intersectObject(this.body.touch)[0]; if (!h) return null;
+    this.ray.setFromCamera(q, this.camera); const h = this.body && this.first(); if (!h) return null;
     return { p: h.point.toArray(), n: this.smoothNormal(h) };
   }
   smoothNormal(h) { const n = this.body.touch.geometry.attributes.normal, v = new THREE.Vector3(), w = h.barycoord; for (const [i, k] of [[h.face.a, w.x], [h.face.b, w.y], [h.face.c, w.z]]) v.addScaledVector(new THREE.Vector3(n.getX(i), n.getY(i), n.getZ(i)), k); return v.normalize().toArray(); }
@@ -205,11 +214,11 @@ export class Viewer {
   /** When the camera has come to rest: which places can really be seen from here. A few per frame, because each one is a look through the whole skin. */
   findPoints() {
     if (!this.body || this.anim || this.stroke || this.held || performance.now() - this.still < 90) return; const cam = this.camera.position;
-    if (!this.queue) { this.queue = []; this.found = []; this.settled = false; if (!this.whole && this.distance() < NEAR) for (const id in this.body.marks) for (const k in this.body.marks[id]) { const q = this.body.marks[id][k], s = this.screen(q); if (s && V(q.slice(3)).dot(cam.clone().sub(V(q)).normalize()) > .15) this.queue.push({ id, k, q, p: V(q) }); }
+    if (!this.queue) { this.queue = []; this.found = []; this.settled = false; if (!this.whole && this.distance() < NEAR) for (const id in this.body.marks) for (const k in this.body.marks[id]) { const q = this.body.marks[id][k], s = this.screen(q); if (s && this.cut.distanceToPoint(V(q)) >= 0 && V(q.slice(3)).dot(cam.clone().sub(V(q)).normalize()) > .15) this.queue.push({ id, k, q, p: V(q) }); }
       if (this.queue.length > 60) { const n = this.queue.length / 60, key = this.queue.filter(o => this.isPoint(o)); this.queue = [...key.slice(0, 40), ...this.queue.filter((o, i) => !key.includes(o) && i % Math.ceil(n * 2) === 0)]; } }
     if (this.settled) return;
-    for (const until = performance.now() + 4; this.queue.length && performance.now() < until;) { const o = this.queue.pop(), dir = o.p.clone().sub(cam), far = dir.length(); this.ray.set(cam, dir.normalize()); const h = this.ray.intersectObject(this.body.touch)[0]; if (!h || h.distance > far - .008) this.found.push(o); }
-    if (!this.queue.length) { this.settled = true; this.seen = this.found; this.dirty = true; }
+    for (const until = performance.now() + 4; this.queue.length && performance.now() < until;) { const o = this.queue.pop(), dir = o.p.clone().sub(cam), far = dir.length(); this.ray.set(cam, dir.normalize()); const h = this.first(); if (!h || h.distance > far - .008) this.found.push(o); }
+    if (!this.queue.length) { this.settled = true; this.covered(cam); this.seen = this.found; this.dirty = true; }
   }
   isPoint(o) { return JOINT_REGIONS.includes(BY_ID[o.id].region) && POINTS.some(p => p[0] === o.id); }
   /** Where a place is on the screen, or null when it lies outside. */
@@ -220,17 +229,18 @@ export class Viewer {
     const g = this.over.getContext('2d'), k = this.renderer.getPixelRatio(), w = this.el.clientWidth, h = this.el.clientHeight, cam = this.camera.position; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); this.drawn = [];
     const near = !this.whole && this.distance() < NEAR, seen = near ? this.seen.filter(o => V(o.q.slice(3)).dot(cam.clone().sub(o.p).normalize()) > .05).map(o => ({ ...o, ...this.screen(o.q) })).filter(o => o.x !== undefined) : [];
     // Which side: a label above each limb or half of the body, always the patient's own side. It hangs on the body, so it can't be wrong while the body turns.
-    const sides = ['R', 'L'].map(side => { const a = seen.filter(o => o.k === side); return { side, n: a.length, x: a.sort((p, q) => p.y - q.y).slice(0, 3).reduce((t, o, i, l) => t + o.x / l.length, 0) }; }).filter(s => s.n > 1 && s.n > seen.length * .1), pill = 112; g.textBaseline = 'middle'; g.textAlign = 'center';
-    if (sides.length === 2 && Math.abs(sides[0].x - sides[1].x) < pill) { const m = (sides[0].x + sides[1].x) / 2, o = sides[0].x < sides[1].x ? -1 : 1; sides[0].x = m + o * pill / 2; sides[1].x = m - o * pill / 2; }
-    g.font = '600 14px -apple-system, "Segoe UI", Roboto, sans-serif'; const top = 58; for (const s of sides) { s.x = Math.max(60, Math.min(w - 60, s.x)); g.fillStyle = '#13212ee0'; g.beginPath(); g.roundRect(s.x - 53, top - 13, 106, 26, 13); g.fill(); g.fillStyle = '#fff'; g.fillText(`${this.who} ${s.side === 'R' ? 'right' : 'left'}`, s.x, top + 1); }
+    const sides = ['R', 'L'].map(side => { const a = seen.filter(o => o.k === side); const top = a.sort((p, q) => p.y - q.y).slice(0, 3), mean = f => top.reduce((t, o) => t + f(o) / top.length, 0); return { side, n: a.length, x: mean(o => o.x), far: mean(o => o.p.distanceTo(cam)) }; }).filter(s => s.n > 1 && s.n > seen.length * .1), pill = 112, clamp = x => Math.max(60, Math.min(w - 60, x)); g.textBaseline = 'middle'; g.textAlign = 'center';
+    // From the side one limb hides the other: only the near one gets its label. Side by side but close, the two labels move apart, together, so they never cover each other.
+    if (sides.length === 2 && Math.abs(sides[0].x - sides[1].x) < pill) { if (Math.abs(sides[0].far - sides[1].far) > .07) sides.splice(sides[0].far > sides[1].far ? 0 : 1, 1); else { const m = Math.max(60 + pill / 2, Math.min(w - 60 - pill / 2, (sides[0].x + sides[1].x) / 2)), o = sides[0].x < sides[1].x ? -1 : 1; sides[0].x = m + o * pill / 2; sides[1].x = m - o * pill / 2; } }
+    g.font = '600 14px -apple-system, "Segoe UI", Roboto, sans-serif'; const top = w < 480 ? 76 : 58; for (const s of sides) { s.x = clamp(s.x); g.fillStyle = '#13212ee0'; g.beginPath(); g.roundRect(s.x - 53, top - 13, 106, 26, 13); g.fill(); g.fillStyle = '#fff'; g.fillText(`${this.who} ${s.side === 'R' ? 'right' : 'left'}`, s.x, top + 1); }
     this.sides = sides.map(s => s.side).join(''); this.cb.onSides?.(this.sides);
     if (!this.dots || this.mode !== 'mark' || !['skin', 'muscles', 'bones'].includes(this.layer)) return;
     const busy = [...sides.map(s => [s.x - 56, top - 15, 112, 30])], hit = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3], mark = this.marks.children.filter(m => m.isSprite).map(m => this.screen(m.position.toArray())).filter(Boolean);
-    for (const m of mark) busy.push([m.x - 16, m.y - 16, 32, 32]); g.font = '500 12.5px -apple-system, "Segoe UI", Roboto, sans-serif'; const list = POINTS.flatMap(p => seen.filter(o => o.id === p[0] && this.scale(o.q) > 13).map(o => ({ ...o, text: p[this.words === 'everyday' ? 2 : 1] }))).filter(o => !mark.some(m => Math.hypot(m.x - o.x, m.y - o.y) < 14));
+    for (const m of mark) busy.push([m.x - 16, m.y - 16, 32, 32]); busy.push([w / 2 - 76, h - 62, 152, 62]); /* the Spot and Paint switch */ g.font = '500 12.5px -apple-system, "Segoe UI", Roboto, sans-serif'; const list = POINTS.flatMap(p => seen.filter(o => o.id === p[0] && this.scale(o.q) > 13).map(o => ({ ...o, text: p[this.words === 'everyday' ? 2 : 1] }))).filter(o => !mark.some(m => Math.hypot(m.x - o.x, m.y - o.y) < 14));
     for (const o of list) busy.push([o.x - 5, o.y - 5, 10, 10]);
     for (const o of list) {
       this.drawn.push(o); g.beginPath(); g.arc(o.x, o.y, 4, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#13212e'; g.stroke();
-      const t = g.measureText(o.text).width + 10, boxes = o.x < w / 2 ? [[o.x - t - 8, o.y - 9, t, 18], [o.x + 8, o.y - 9, t, 18]] : [[o.x + 8, o.y - 9, t, 18], [o.x - t - 8, o.y - 9, t, 18]]; boxes.push([o.x - t / 2, o.y - 27, t, 18], [o.x - t / 2, o.y + 9, t, 18]);
+      const t = g.measureText(o.text).width + 10, boxes = o.x < w / 2 ? [[o.x - t - 8, o.y - 9, t, 18], [o.x + 8, o.y - 9, t, 18]] : [[o.x + 8, o.y - 9, t, 18], [o.x - t - 8, o.y - 9, t, 18]]; boxes.push([o.x - t / 2, o.y - 27, t, 18], [o.x - t / 2, o.y + 9, t, 18], [o.x + 5, o.y - 26, t, 18], [o.x - t - 5, o.y - 26, t, 18], [o.x + 5, o.y + 8, t, 18], [o.x - t - 5, o.y + 8, t, 18]);
       const box = boxes.find(b => b[0] > 2 && b[0] + t < w - 2 && !busy.some(x => hit(b, x))); if (!box) continue; busy.push(box); g.fillStyle = '#ffffffd9'; g.beginPath(); g.roundRect(box[0], box[1], t, 18, 5); g.fill(); g.fillStyle = '#13212e'; g.fillText(o.text, box[0] + t / 2, box[1] + 9.5);
     }
   }
@@ -257,7 +267,7 @@ export class Viewer {
 
   /* marks */
   drawMarks(spots, active) {
-    for (const o of [...this.marks.children]) { o.geometry?.dispose?.(); o.material?.dispose?.(); this.marks.remove(o); }
+    for (const o of [...this.marks.children]) { o.geometry?.dispose?.(); o.material?.dispose?.(); this.marks.remove(o); } this.moved();
     spots.forEach((s, i) => {
       const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = 'rgba(214,40,57,.24)'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, i === active ? 46 : 40, 0, 7); g.fill(); g.fillStyle = '#d62839'; g.beginPath(); g.arc(64, 64, i === active ? 39 : 34, 0, 7); g.fill();
       g.fillStyle = '#fff'; g.font = '600 46px -apple-system, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(i + 1, 64, 67);
@@ -270,19 +280,19 @@ export class Viewer {
     this.marks.add(new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(8, pts.length * 3), size, 8), mat)); const cone = new THREE.Mesh(new THREE.ConeGeometry(size * 3.2, size * 8, 16), mat.clone()), end = pts.at(-1), dir = end.clone().sub(pts[Math.max(0, pts.length - 4)]).normalize();
     cone.position.copy(end); cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); this.marks.add(cone);
   }
-  render(cam = this.camera) { if (this.body?.labels?.visible) for (const m of this.body.labels.children) m.visible = V(m.userData.n).dot(cam.position.clone().sub(m.position).normalize()) > .3; for (const m of this.pads.children) m.material.opacity = V(m.userData.n).dot(cam.position.clone().sub(m.position).normalize()) > .12 ? 1 : 0; for (const m of this.marks.children) if (m.isSprite) { const away = V(m.userData.n).dot(cam.position.clone().sub(m.position)) < 0; m.material.opacity = away ? (cam === this.camera ? .28 : 0) : 1; m.scale.setScalar(cam === this.camera ? .024 : .05); } this.renderer.render(this.scene, cam); }
+  render(cam = this.camera, t = this.controls.target, close = !this.whole && this.distance() < NEAR) { this.aside(cam.position, t, close); if (this.body?.labels?.visible) for (const m of this.body.labels.children) m.visible = V(m.userData.n).dot(cam.position.clone().sub(m.position).normalize()) > .3; for (const m of this.pads.children) m.material.opacity = V(m.userData.n).dot(cam.position.clone().sub(m.position).normalize()) > .12 ? 1 : 0; for (const m of this.marks.children) if (m.isSprite) { const away = m.userData.behind || V(m.userData.n).dot(cam.position.clone().sub(m.position)) < 0; m.material.opacity = away ? (cam === this.camera ? .28 : 0) : 1; m.scale.setScalar(cam === this.camera ? .024 : .05); } this.renderer.render(this.scene, cam); }
 
   /** Pictures for the export sheet. Each view: {center, dist, dir} or 'front' / 'back' for the whole body. */
   shoot(views) {
     const size = this.renderer.getSize(new THREE.Vector2()), pr = this.renderer.getPixelRatio(), key = this.camera.children[0], out = []; this.renderer.setPixelRatio(1);
     for (const v of views) {
       const cam = new THREE.PerspectiveCamera(26, v.w / v.h, .02, 20), whole = v.dir && !v.center, t = whole ? new THREE.Vector3(MIDLINE[this.body.sex], this.body.sex === 'female' ? .04 : 0, -.02) : V(v.center), half = Math.tan(13 * Math.PI / 180), dist = whole ? Math.max(.97 / half, .56 / half / cam.aspect) : v.dist;
-      cam.position.copy(t).addScaledVector(V(v.dir).normalize(), dist); cam.lookAt(t); cam.add(key); this.scene.add(cam); this.renderer.setSize(v.w, v.h, false); cam.updateMatrixWorld(); this.render(cam);
+      cam.position.copy(t).addScaledVector(V(v.dir).normalize(), dist); cam.lookAt(t); cam.add(key); this.scene.add(cam); this.renderer.setSize(v.w, v.h, false); cam.updateMatrixWorld(); this.aside(cam.position, t, !whole); this.covered(cam.position); this.render(cam, t, !whole);
       const c = document.createElement('canvas'); c.width = v.w; c.height = v.h; const g = c.getContext('2d'); g.fillStyle = '#eef2f6'; g.fillRect(0, 0, v.w, v.h); g.drawImage(this.renderer.domElement, 0, 0);
       // The patient's sides, in every picture: in the corners, or on top when the picture shows one limb.
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion).x, say = (t, x, y, al) => { g.font = '600 26px Helvetica, Arial'; g.textAlign = al; g.fillStyle = '#13212e'; g.fillText(t, x, y); }; if (v.side) say(v.side, v.w / 2, 36, 'center'); else if (Math.abs(right) > .3) { say(right > 0 ? v.sides[0] : v.sides[1], 14, v.h - 16, 'left'); say(right > 0 ? v.sides[1] : v.sides[0], v.w - 14, v.h - 16, 'right'); }
       out.push(c); this.scene.remove(cam);
     }
-    this.camera.add(key); this.renderer.setPixelRatio(pr); this.renderer.setSize(size.x, size.y, false); this.dirty = true; return out;
+    this.moved(); this.camera.add(key); this.renderer.setPixelRatio(pr); this.renderer.setSize(size.x, size.y, false); this.dirty = true; return out;
   }
 }

@@ -1,7 +1,7 @@
 // node --test tests/   The patient's simple mode: everyday words, and what the clinician sees when several places are marked.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { BY_ID, describe } from '../js/anatomy.js'; import { connections, RULES } from '../js/connections.js'; import { PLACE, PART, FEEL, placeName, plainSpot } from '../js/plain.js';
-import { TYPES, summary, questions, linkText, dropFromLinks, symptomsFor } from '../js/clinical.js'; import { REGIONS } from '../js/landmarks.js';
+import { TYPES, ONSET, DURATION, PATTERN, say, summary, questions, linkText, dropFromLinks, symptomsFor } from '../js/clinical.js'; import { REGIONS } from '../js/landmarks.js';
 const marks = JSON.parse(fs.readFileSync(new URL('../models/landmarks.json', import.meta.url)));
 /** spots as 'id side' or 'id side type' */
 const kase = (sex, list, more = {}) => ({ sex, age: '', symptoms: [], flags: [], links: { travel: null, start: null }, ...more, spots: list.map(t => { const [id, k = 'M', type] = t.split(' '), q = marks[sex][id][k]; return { p: q.slice(0, 3), n: q.slice(3), d: describe(q.slice(0, 3), q.slice(3), sex, marks[sex]), types: type ? [type] : [], severity: null, onset: '', duration: '', pattern: [], spread: null }; }) });
@@ -17,6 +17,12 @@ test('the patient’s screen holds no clinical wording', () => {
   const said = [...Object.values(PLACE), ...Object.values(PART), ...FEEL.map(f => f[1])].join(' | '), code = fs.readFileSync(new URL('../js/patient.js', import.meta.url), 'utf8');
   for (const w of ['fossa', 'lateral', 'medial', 'anterior', 'posterior', 'proximal', 'distal', 'dermatome', 'abdomen', 'nerve', 'urgent', 'cauda', 'thrombosis', 'red flag']) assert.ok(!said.toLowerCase().includes(w), w);
   assert.ok(!/connections|clinical\.js|\.title|\.where|dermatome|flags/.test(code), 'js/patient.js must not reach for clinical text'); assert.equal(plainSpot(kase('male', ['patella R']).spots[0].d), 'Right kneecap');
+});
+test('the patient is asked when it started and what changes it, in the clinician’s own fields', () => {
+  const page = fs.readFileSync(new URL('../js/patient.js', import.meta.url), 'utf8'), app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(page, /nav\('feel', 'began'\)/); assert.match(page, /nav\('bad', 'changes'/); assert.match(page, /nav\('began', 'more'/); assert.match(app, /onset: ONSET, duration: DURATION, pattern: PATTERN/);
+  for (const v of [...ONSET, ...DURATION, ...PATTERN]) assert.ok(say(v), v);
+  const c = kase('male', ['med-calf R']); Object.assign(c.spots[0], { onset: 'after injury', duration: '1 to 7 days', pattern: ['worse with movement'] }); for (const t of [summary(c), questions(c)[0][1]]) { assert.match(t, /after injury/); assert.match(t, /1 to 7 days/); assert.match(t, /worse with movement/); }
 });
 for (const sex of ['male', 'female']) test(`${sex}: connections that should be found`, () => {
   const want = [[['sternum', 'biceps L'], '!heart'], [['sternum', 'jaw-angle L'], '!heart'], [['nipple L', 'biceps R'], '!heart'], [['epigastrium', 'biceps L'], '!heart-upper'], [['sternum', 't4'], '!aorta-chest'], [['med-calf R', 'mcl5 R'], '!clot'], [['upper-quad L', 'ac L'], '!spleen'], [['l5', 'hamstring L', 'hamstring R'], '!both-legs'],
