@@ -25,6 +25,7 @@ Dev server: `pinpoint` in `.claude/launch.json`, port 8174. Tests: `node --test 
   `https://cdn.humanatlas.io/digital-objects/ref-organ/united-{female,male}/v1.5/assets/3d-vh-{f,m}-united.glb`, saved as `female.glb` and `male.glb`.
 - `tools/views.html?sex=male&view=front&c=x,y&h=height&m=1` shows a flat view with a coordinate grid and the landmarks, for placing new ones. `names=1`, `only=foot`, `side=R`, `cut=0` (clip away what is in front) and `at=x,y,z&turn=&tilt=` help at the joints.
 - Coordinates: metres, +x is the patient's left, +y up, +z front. The female body has six lumbar vertebrae, so her lumbosacral junction is at L6.
+- The one lamp hangs on the camera and shines where the camera looks (its target is its own child), so every close-up and the export pictures are lit like the whole body.
 - Keep the page's credit line: the licence requires it. Nothing typed or marked leaves the browser; the case is kept in `sessionStorage` only.
 - Optional questions sit in `fold()` rows that show what was chosen. Red flags are never folded.
 - No new dependencies without asking. `vendor/` is copied from the pinned `three` package.

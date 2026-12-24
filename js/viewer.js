@@ -20,7 +20,7 @@ export class Viewer {
     r.setPixelRatio(Math.min(devicePixelRatio, 2)); el.append(r.domElement);
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(26, 1, .02, 20); this.scene.add(this.camera);
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x9fb0c0, 1.55));
-    const key = new THREE.DirectionalLight(0xffffff, 2); key.position.set(-1.2, 1.6, 1.2); this.camera.add(key);
+    const key = new THREE.DirectionalLight(0xffffff, 2); key.position.set(-1.2, 1.6, 5.4); key.target.position.copy(key.position).negate(); key.add(key.target); this.camera.add(key);   // shines where the camera looks, so a close-up is lit like the whole body
     this.marks = new THREE.Group(); this.scene.add(this.marks); this.pads = new THREE.Group(); this.scene.add(this.pads);
     const c = this.controls = new OrbitControls(this.camera, r.domElement); c.enableDamping = true; c.dampingFactor = .12; c.minDistance = .16; c.maxDistance = 6; c.zoomToCursor = true; c.addEventListener('change', () => { this.dirty = true; cb.onView?.(this.facing()); });
     this.ray = new THREE.Raycaster(); this.dirty = true;
