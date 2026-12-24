@@ -134,7 +134,7 @@ function draw() {
     ${fold('symptoms', T('Other symptoms', 'Anything else'), picked(state.symptoms), chips('symptoms', opts.symptoms, state.symptoms))}
     ${fold('age', T('Age group', 'Age'), picked([state.age]), chips('age', AGES, [state.age]))}</div>
     <h3><label for="summary">Summary for the notes</label></h3><textarea id="summary">${esc(state.summaryEdit ?? notes())}</textarea>
-    <div class="row"><button class="btn" data-act="copysum">Copy summary</button><button class="btn" data-act="png">Save image</button><button class="btn" data-act="pdf">Save PDF</button><button class="btn" data-act="resetsum" ${state.summaryEdit === null ? 'hidden' : ''}>Undo my edits</button></div>
+    <div class="row acts"><button class="btn" data-act="copysum">Copy summary</button><button class="btn" data-act="png">Save image</button><button class="btn" data-act="pdf">Save PDF</button><button class="btn" data-act="resetsum" ${state.summaryEdit === null ? 'hidden' : ''}>Undo my edits</button></div>
     <hr class="sep"><h3><label for="question">Ask OpenEvidence</label></h3><div class="chips" data-chips="question">${qs.map(([n], i) => `<button aria-pressed="${n === q[0]}" data-v="${i}">${esc(T(n, ASKING[n]))}</button>`).join('')}</div>
     <textarea id="question">${esc(state.questionEdit ?? q[1])}</textarea>
     <div class="row"><a class="btn primary" id="ask" href="${OE}" target="_blank" rel="noopener noreferrer">Copy question and open OpenEvidence</a></div>
