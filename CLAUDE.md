@@ -29,6 +29,9 @@ Dev server: `pinpoint` in `.claude/launch.json`, port 8174. Tests: `node --test 
 - Bones of the feet, hands and arms: `node --max-old-space-size=8000 tools/build-limb-bones.mjs [--sex male] [--only foot|arm] [--log]` (under 5 minutes the first time, seconds with its cached steps) writes `-limbbones.bin`
   from the same BodyParts3D zip. Run it after rebuilding the models or moving landmarks (delete the cached `limb-arm-*` step first). Each bone is moved, turned and resized in one piece, never bent. `LIMB_BONES` in `js/plain.js` holds their names
   for the search and everyday words. `tests/limb-bones.test.mjs` has the greatest distance allowed between each bony place and its bone: don't widen one without looking at the bone.
+- The slider from skin to bone: `js/depth.js` has the sums, `slide`, `sink`, `paint` and `picture` in `js/viewer.js` draw it. It fades two finished pictures of the same view, never see-through models, so nothing shines through in the wrong order and a
+  step costs under 1 ms at phone size; the pictures are drawn again only when something else changes (`dirty`). Its three stops are exactly the views of the Skin, Muscles and Bones buttons. What a view shows is decided in `dress`, never by setting `visible` elsewhere.
+  It has its own row under the body, never over it, and is not on the patient's screen.
 - `aside` in `js/viewer.js` cuts the other leg away in a close-up from the inner side; `covered` fades numbers hidden behind the body and leaves them out of pictures.
 - The model files come from `node --max-old-space-size=8000 tools/build-models.mjs`, which needs the original GLBs in `models-src/` (not in git):
   `https://cdn.humanatlas.io/digital-objects/ref-organ/united-{female,male}/v1.5/assets/3d-vh-{f,m}-united.glb`, saved as `female.glb` and `male.glb`.

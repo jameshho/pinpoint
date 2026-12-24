@@ -6,6 +6,7 @@ import { dermatome, DERM_COLOR, MIDLINE, BY_ID } from './anatomy.js';
 import { normals, refine, spread } from './mesh.js';
 import { toDab, dabOn, fieldOf, cornerSizes } from './paint.js';
 import { POINTS, JOINT_REGIONS } from './joints.js';
+import { STOPS, layerAt, blend, follow } from './depth.js';
 
 const ORGAN = [[/lung/i, 0xe7a5a0], [/liver/i, 0x8e4436], [/gallbladder|bile/i, 0x6f9148], [/colon|cecum|rectum|appendix/i, 0xd59a7c], [/ileum|jejunum|duodenum/i, 0xe3b194], [/pancrea/i, 0xe0bf72], [/spleen/i, 0x7b3b56], [/kidney/i, 0x9c4a3c], [/renal pelvis|ureter|bladder|urethra/i, 0xdcc165], [/heart/i, 0xb23a3a], [/brain/i, 0xe2b9ae], [/uter|ovary|cervix|vagina/i, 0xcf7f92], [/prostate|vesicle|deferens/i, 0xbf8a9d], [/trachea|bronchus|larynx/i, 0xa9c3cf], [/eye/i, 0xf4f4f0]];
 const COLOR = { bones: 0xf1e9d8, joints: 0x7db2c4, arteries: 0xc3363a, veins: 0x4a6fb5, nerves: 0xe2b93b, skin: 0xe6bfa8 };
@@ -25,11 +26,16 @@ function skinShader(mat) {
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.80, .06, .11), vec3(.52, .02, .06), rim), on * .66); diffuseColor.a = max(diffuseColor.a, on * .8);`);
   }; return mat;
 }
+/** Two finished pictures of the same view, faded into each other. Pictures, not see-through models: nothing inside shines through in the wrong order, and a step of the slider costs next to nothing. */
+function mixer() {
+  const mat = new THREE.ShaderMaterial({ uniforms: { a: { value: null }, b: { value: null }, part: { value: 0 } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D a; uniform sampler2D b; uniform float part; varying vec2 at; void main() { gl_FragColor = mix(texture2D(a, at), texture2D(b, at), part); }' });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), scene = new THREE.Scene(); quad.frustumCulled = false; scene.add(quad); return { scene, uniforms: mat.uniforms, cam: new THREE.Camera(), pictures: {}, fresh: new Set() };
+}
 const V = a => new THREE.Vector3(a[0], a[1], a[2]);
 
 export class Viewer {
   constructor(el, cb) {
-    this.el = el; this.cb = cb; this.bodies = {}; this.layer = 'skin'; this.mode = 'mark'; this.later = []; this.held = 0; this.areas = []; this.fields = new Map(); this.seen = []; this.words = 'medical'; this.who = 'Patient’s'; this.dots = true;
+    this.el = el; this.cb = cb; this.bodies = {}; this.layer = 'skin'; this.mode = 'mark'; this.later = []; this.held = 0; this.areas = []; this.fields = new Map(); this.seen = []; this.words = 'medical'; this.who = 'Patient’s'; this.dots = true; this.depth = this.goal = 0; this.mix = mixer();   // depth: what is on screen, from skin (0) to bone (2); goal: where the slider is
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     r.setPixelRatio(Math.min(devicePixelRatio, 2)); el.append(r.domElement); this.cut = new THREE.Plane(new THREE.Vector3(0, 1, 0), 100); r.clippingPlanes = [this.cut]; this.over = document.createElement('canvas'); this.over.className = 'over'; this.over.setAttribute('aria-hidden', 'true'); el.append(this.over);
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(26, 1, .02, 20); this.scene.add(this.camera);
@@ -39,7 +45,7 @@ export class Viewer {
     const c = this.controls = new OrbitControls(this.camera, r.domElement); c.enableDamping = true; c.dampingFactor = .12; c.minDistance = .16; c.maxDistance = 6; c.zoomToCursor = true; c.addEventListener('change', () => { this.dirty = true; this.moved(); cb.onView?.(this.facing()); });
     this.ray = new THREE.Raycaster(); this.dirty = true;
     new ResizeObserver(() => this.resize()).observe(el); this.resize(); this.bindPointer();
-    const loop = () => { requestAnimationFrame(loop); this.step(); this.brush(); if (this.controls.enabled) this.controls.update(); if (this.dirty) { this.dirty = false; this.render(); this.drawOver(); } this.findPoints(); }; loop();
+    const loop = () => { requestAnimationFrame(loop); this.step(); this.brush(); this.sink(); if (this.controls.enabled) this.controls.update(); if (this.dirty) { this.dirty = false; this.render(); this.drawOver(); } else if (this.mixed) this.paint(); this.mixed = false; this.findPoints(); }; loop();
   }
   resize() { const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1; this.renderer.setSize(w, h, false); const k = this.renderer.getPixelRatio(); this.over.width = w * k; this.over.height = h * k; this.moved(); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.dirty = true; if (this.whole) this.reframe(); }
   /** The whole body fits the stage again: another size, or the other body. */
@@ -48,10 +54,10 @@ export class Viewer {
   async setBody(sex, marks, onProgress) {
     if (!this.bodies[sex]) {
       const file = shapes(await fetchFile(sex, 'simple', onProgress)), body = { group: new THREE.Group(), meshes: [], sex, marks, catalog: file.catalog, files: {}, ready: new Set() };
-      body.skin = body.touch = this.addPart(body, file.parts[0]); this.bodies[sex] = body; this.scene.add(body.group); skinShader(body.touch.material); this.skinOf(body); this.addDetail(body);
+      body.skin = body.touch = this.addPart(body, file.parts[0]); body.glass = skinShader(new THREE.MeshStandardMaterial({ color: COLOR.skin, roughness: .72, transparent: true, opacity: .17, depthWrite: false })); this.bodies[sex] = body; this.scene.add(body.group); skinShader(body.touch.material); this.skinOf(body); this.addDetail(body);
     }
     this.body = this.bodies[sex]; for (const k in this.bodies) this.bodies[k].group.visible = k === sex;
-    this.seen = []; this.moved(); this.show(); this.setAreas(this.areas); if (this.whole) this.reframe();
+    this.lit = null; if (!this.has('muscles') && (this.depth !== this.goal || this.depth % 1)) this.depth = 0; this.seen = []; this.moved(); this.show(); this.setAreas(this.areas); if (this.whole) this.reframe();
   }
   /** The simple skin as js/paint.js wants it. */
   skinOf(body) { const a = body.touch.geometry.attributes; return body.simple ??= { pos: a.position.array, normal: a.normal.array, size: cornerSizes(a.position.array, body.touch.geometry.index.array) }; }
@@ -97,7 +103,15 @@ export class Viewer {
   }
   has(layer) { return (FILES[layer] || []).every(f => this.body?.ready.has(f)); }
   /** Choose a layer, fetching its models if needed. The skin stays solid until they are there. */
-  async setLayer(layer) { this.layer = layer; this.show(); const b = this.body; if (!b || this.has(layer)) return; await Promise.all(FILES[layer].map(f => this.file(b, f))); if (this.body === b) this.show(); }
+  async setLayer(layer) { this.layer = layer; this.lit = null; if (STOPS.includes(layer)) this.depth = this.goal = STOPS.indexOf(layer); this.show(); await this.fetchLayer(layer); }
+  async fetchLayer(layer) { const b = this.body; if (!b || this.has(layer)) return; await Promise.all(FILES[layer].map(f => this.file(b, f))); if (this.body === b) this.show(); }
+  /** Move the slider: 0 skin, 1 muscle, 2 bone (js/depth.js). The camera stays where it is. What is on screen waits until the muscles and bones are there, then follows. */
+  slide(to) { if (!STOPS.includes(this.layer)) { this.depth = 0; this.layer = 'skin'; this.lit = null; this.show(); } this.goal = to; this.layer = layerAt(to); return this.fetchLayer('muscles'); }
+  /** Once per frame: the picture follows the slider. */
+  sink() {
+    const now = performance.now(), ms = now - (this.sunk || now); this.sunk = now; if (this.depth === this.goal || !STOPS.includes(this.layer) || !this.has('muscles')) return;
+    this.depth = matchMedia('(prefers-reduced-motion: reduce)').matches ? this.goal : follow(this.depth, this.goal, ms); this.mixed = true;
+  }
   paintDermatomes(body) {
     const g = body.skin.geometry, p = g.attributes.position, n = g.attributes.normal, col = new Float32Array(p.count * 3), c = new THREE.Color(), memo = {};
     for (let i = 0; i < p.count; i++) { const d = dermatome([p.getX(i), p.getY(i), p.getZ(i)], [n.getX(i), n.getY(i), n.getZ(i)], body.sex, body.marks); if (!memo[d]) { const [h, s, l] = DERM_COLOR(d); memo[d] = c.setHSL(((h + 360) % 360) / 360, s / 100, l / 100).toArray(); } col.set(memo[d], i * 3); }
@@ -106,11 +120,16 @@ export class Viewer {
     for (let pass = 0; pass < 5; pass++) { sum.set(col); cnt.fill(1); for (let i = 0; i < ix.length; i += 3) for (let e = 0; e < 3; e++) { const a = ix[i + e], b = ix[i + (e + 1) % 3]; for (let k = 0; k < 3; k++) sum[a * 3 + k] += col[b * 3 + k]; cnt[a]++; } for (let i = 0; i < col.length; i++) col[i] = sum[i] / cnt[i / 3 | 0]; }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   }
-  show() {
-    const layer = this.layer, b = this.body; if (!b) return; const see = this.has(layer) ? SHOW[layer] : [], solid = !see.length, m = b.skin.material;
-    if (layer === 'derm' && !b.skin.geometry.attributes.color) this.paintDermatomes(b);
-    for (const x of b.meshes) if (x !== b.skin) { x.visible = see.includes(x.userData.layer) || (layer === 'vessels' && see.length > 0 && x.userData.name === 'Heart'); x.material.emissive.setHex(0); if (x.userData.layer === 'muscles') this.fade(x, false); }
-    m.vertexColors = layer === 'derm'; m.color.setHex(layer === 'derm' ? 0xffffff : COLOR.skin); m.transparent = !solid; m.opacity = solid ? 1 : .17; m.depthWrite = solid; m.needsUpdate = true; b.skin.renderOrder = solid ? 0 : 2; if (layer === 'derm' && !b.labels) this.labelDermatomes(b); if (b.labels) b.labels.visible = layer === 'derm'; this.dirty = true;
+  /** Something changed: draw what the chosen layer shows again. */
+  show() { if (!this.body) return; this.dressed = null; if (!STOPS.includes(this.layer)) this.dress(this.layer); this.dirty = true; }
+  /** Put on the parts of one view. The skin stays solid until the models of that view are there. */
+  dress(view) {
+    const b = this.body, on = this.has(view) ? view : 'skin'; if (this.dressed === on) return; this.dressed = on;
+    const see = SHOW[on], solid = !see.length, derm = on === 'derm', m = b.touch.material, lit = this.lit && b.meshes.find(x => x.userData.name === this.lit), glass = lit?.userData.layer === 'muscles';
+    if (derm && !b.skin.geometry.attributes.color) this.paintDermatomes(b);
+    // A deep muscle that was searched for would stay hidden behind the others, so those turn to glass until a layer is chosen again.
+    for (const x of b.meshes) if (x !== b.skin) { x.visible = see.includes(x.userData.layer) || (on === 'vessels' && x.userData.name === 'Heart'); x.material.emissive.setHex(x !== lit ? 0 : glass ? 0x7a3a00 : 0x9a5a00); if (x.userData.layer === 'muscles') this.fade(x, glass && x !== lit); }
+    if (m.vertexColors !== derm) { m.vertexColors = derm; m.needsUpdate = true; } m.color.setHex(derm ? 0xffffff : COLOR.skin); b.skin.material = solid ? m : b.glass; b.skin.renderOrder = solid ? 0 : 2; if (derm && !b.labels) this.labelDermatomes(b); if (b.labels) b.labels.visible = derm;
   }
   labelDermatomes(b) {
     b.labels = new THREE.Group(); b.group.add(b.labels);
@@ -123,9 +142,9 @@ export class Viewer {
   /** The side of the body a part is closest to. */
   sideOf(c) { const seen = [[0, 0, 1], [0, 0, -1], [Math.sign(c.x - MIDLINE[this.body.sex]) || 1, 0, 0]].map(d => { this.ray.set(c.clone().addScaledVector(V(d), 1), V(d).negate()); const h = this.ray.intersectObject(this.body.touch).filter(h => h.distance < 1).at(-1); return [h ? 1 - h.distance : 9, d]; }); return seen.sort((a, b) => a[0] - b[0])[0][1]; }
   highlight(name) { const m = this.body.meshes.find(x => x.userData.name === name); if (!m) return;
-    // A deep muscle would stay hidden behind the others, so those turn to glass until a layer is chosen again.
-    if (m.userData.layer === 'muscles') { for (const x of this.body.meshes) if (x.userData.layer === 'muscles') { x.material.emissive.setHex(0); this.fade(x, x !== m); } m.material.emissive.setHex(0x7a3a00); const c = m.geometry.boundingSphere; this.fly(c.center.toArray(), Math.max(.55, c.radius * 5), this.sideOf(c.center)); this.dirty = true; return; }
-    m.visible = true; m.material.emissive.setHex(0x9a5a00); m.geometry.boundingBox || m.geometry.computeBoundingBox(); const c = m.geometry.boundingSphere; this.fly(c.center.toArray(), Math.max(c.radius < .03 ? .3 : .55, c.radius * 6), this.facing().back && /vertebra|Sacrum|Coccyx/.test(name) ? [0, 0, -1] : /vertebra|Sacrum|Coccyx|kidney/.test(name) ? [0, 0, -1] : [0, 0, 1]); }
+    if (STOPS.includes(this.layer)) { this.lit = name; this.show(); }
+    if (m.userData.layer === 'muscles') { const c = m.geometry.boundingSphere; this.fly(c.center.toArray(), Math.max(.55, c.radius * 5), this.sideOf(c.center)); this.dirty = true; return; }
+    if (!this.lit) { m.visible = true; m.material.emissive.setHex(0x9a5a00); } m.geometry.boundingBox || m.geometry.computeBoundingBox(); const c = m.geometry.boundingSphere; this.fly(c.center.toArray(), Math.max(c.radius < .03 ? .3 : .55, c.radius * 6), this.facing().back && /vertebra|Sacrum|Coccyx/.test(name) ? [0, 0, -1] : /vertebra|Sacrum|Coccyx|kidney/.test(name) ? [0, 0, -1] : [0, 0, 1]); }
 
   /* camera */
   wholePose(dir = null) { const female = this.body?.sex === 'female', d = dir ? V(dir) : this.camera.position.clone().sub(this.controls.target).normalize(), t = new THREE.Vector3(MIDLINE[this.body?.sex || 'male'], female ? .038 : 0, -.02), half = Math.tan(this.camera.fov * Math.PI / 360), h = this.el.clientHeight || 1, room = Math.max(.5, (h - 40 - 60) / h), dist = Math.max((female ? .87 : .955) / half / room, .58 / half / this.camera.aspect * 1.13);
@@ -282,7 +301,18 @@ export class Viewer {
     this.marks.add(new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(8, pts.length * 3), size, 8), mat)); const cone = new THREE.Mesh(new THREE.ConeGeometry(size * 3.2, size * 8, 16), mat.clone()), end = pts.at(-1), dir = end.clone().sub(pts[Math.max(0, pts.length - 4)]).normalize();
     cone.position.copy(end); cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); this.marks.add(cone);
   }
-  render(cam = this.camera, t = this.controls.target, close = !this.whole && this.distance() < NEAR) { this.aside(cam.position, t, close); if (this.body?.labels?.visible) for (const m of this.body.labels.children) m.visible = V(m.userData.n).dot(cam.position.clone().sub(m.position).normalize()) > .3; for (const m of this.pads.children) m.material.opacity = V(m.userData.n).dot(cam.position.clone().sub(m.position).normalize()) > .12 ? 1 : 0; for (const m of this.marks.children) if (m.isSprite) { const away = m.userData.behind || V(m.userData.n).dot(cam.position.clone().sub(m.position)) < 0; m.material.opacity = away ? (cam === this.camera ? .28 : 0) : 1; m.scale.setScalar(cam === this.camera ? .024 : .05); } this.renderer.render(this.scene, cam); }
+  render(cam = this.camera, t = this.controls.target, close = !this.whole && this.distance() < NEAR) { this.aside(cam.position, t, close); if (this.body?.labels?.visible) for (const m of this.body.labels.children) m.visible = V(m.userData.n).dot(cam.position.clone().sub(m.position).normalize()) > .3; for (const m of this.pads.children) m.material.opacity = V(m.userData.n).dot(cam.position.clone().sub(m.position).normalize()) > .12 ? 1 : 0; for (const m of this.marks.children) if (m.isSprite) { const away = m.userData.behind || V(m.userData.n).dot(cam.position.clone().sub(m.position)) < 0; m.material.opacity = away ? (cam === this.camera ? .28 : 0) : 1; m.scale.setScalar(cam === this.camera ? .024 : .05); } this.mix.fresh.clear(); this.paint(cam); }
+  /** Draw the chosen layer, or the two views the slider stands between. While only the slider moves, their pictures are still right, so nothing but the fade is done again. */
+  paint(cam = this.camera) {
+    if (!this.body) return this.renderer.render(this.scene, cam); const { from, to, part } = STOPS.includes(this.layer) ? blend(this.depth) : { from: this.layer, part: 0 }, x = this.mix;
+    if (!part || !this.has('muscles')) { this.dress(from); this.renderer.render(this.scene, cam); return; }
+    x.uniforms.a.value = this.picture(from, cam); x.uniforms.b.value = this.picture(to, cam); x.uniforms.part.value = part; this.renderer.render(x.scene, x.cam);
+  }
+  /** What one view looks like from here, kept until something other than the slider changes. */
+  picture(view, cam) {
+    const x = this.mix, { x: w, y: h } = this.renderer.getDrawingBufferSize(new THREE.Vector2()); let t = x.pictures[view]; if (t && (t.image.width !== w || t.image.height !== h)) { t.dispose(); t = null; x.fresh.delete(view); }
+    t ??= x.pictures[view] = new THREE.FramebufferTexture(w, h); if (!x.fresh.has(view)) { this.dress(view); this.renderer.render(this.scene, cam); this.renderer.copyFramebufferToTexture(t); x.fresh.add(view); } return t;
+  }
 
   /** Pictures for the export sheet. Each view: {center, dist, dir} or 'front' / 'back' for the whole body. */
   shoot(views) {

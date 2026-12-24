@@ -7,6 +7,7 @@ import { createPatient } from './patient.js';
 import { plainSpot, PART, plainSpotOf, plainArea, plainAreaTitle, plainTitle, plainWhere, plainWhat, plainNerve, plainMuscles, plainPart, LIMB_BONES } from './plain.js';
 import { cover, carry, toDab, areaPlaces, areaTitle, onlyPainted, regionsOf } from './paint.js';
 import { commonAt } from './common.js';
+import { settle, sayDepth, STOPS } from './depth.js';
 import { layout, toCanvas, toPdf } from './sheet.js';
 
 const $ = id => document.getElementById(id), KEY = 'pinpoint-case', OE = 'https://www.openevidence.com/';
@@ -83,7 +84,7 @@ function onSpread(path) { viewer.setMode('mark'); const s = state.spots[state.ac
 async function setSex(sex, keep) {
   const old = state.sex, from = marks[old]; $('loading').hidden = false; $('progress').value = 0;
   try { await viewer.setBody(sex, marks[sex], got => { $('progress').value = Math.min(99, got / 2.3e3); }); } catch (e) { $('loading').innerHTML = `<p>${esc(e.message)}. Check the connection, then reload the page.</p>`; return; }
-  $('loading').hidden = true; press('sex', sex); chooseLayer(viewer.layer);
+  $('loading').hidden = true; press('sex', sex); if (STOPS.includes(viewer.layer) && viewer.goal % 1) slideTo(viewer.goal); else chooseLayer(viewer.layer);
   if (sex !== old && !keep) { if (state.spots.some(s => s.path || s.area)) toast(`Spots moved to the other body. ${state.spots.some(s => s.path) ? 'Draw the spread again.' : 'Check the painted area.'}`); if (viewer.mode === 'paint') chooseTool('mark');
    change(() => { state.sex = sex;
     for (let i = state.spots.length - 1; i >= 0; i--) if (!marks[sex][state.spots[i].d.id]) removeSpot(i);
@@ -244,10 +245,24 @@ res.addEventListener('pointerdown', e => { const li = e.target.closest('[data-i]
 /* ── start ── */
 /** Show a layer, fetching its models the first time. Resolves to true once it is on screen. */
 async function chooseLayer(l) {
-  $('about').hidden = true; press('layer', l); const wait = !viewer.has(l), body = viewer.body; if (wait) hint(`Loading the ${l}…`);
-  try { await viewer.setLayer(l); } catch { if (viewer.layer === l && viewer.body === body) { viewer.setLayer('skin'); press('layer', 'skin'); hint(); toast(`The ${l} couldn’t be loaded. Check the connection and try again.`); } return false; }
+  $('about').hidden = true; press('layer', l); const done = viewer.setLayer(l); showDepth(); const wait = !viewer.has(l), body = viewer.body; if (wait) hint(`Loading the ${l}…`);
+  try { await done; } catch { if (viewer.layer === l && viewer.body === body) { viewer.setLayer('skin'); press('layer', 'skin'); showDepth(); hint(); toast(`The ${l} couldn’t be loaded. Check the connection and try again.`); } return false; }
   if (viewer.layer !== l || viewer.body !== body) return false; aboutLayer(l); if (organ && organ.layer === l) viewer.only(organ.parts); if (wait) hint(); return true;
 }
+/** The slider follows the layer buttons. Organs, vessels and dermatomes are not on it: there it waits at the skin. */
+function showDepth() { const s = $('depth'), on = STOPS.includes(viewer.layer), d = on ? viewer.goal : 0; s.value = d * 100; s.parentElement.classList.toggle('off', !on); s.setAttribute('aria-valuetext', on ? sayDepth(d) : 'Not in use with this layer'); }
+/** Fetch the muscles and bones at the first touch of the slider, with a quiet word under it. False when they could not be loaded. */
+let loads = 0;
+async function loadDepth() {
+  const mine = ++loads, body = viewer.body, wait = !viewer.has('muscles'), say = $('depthsay'); if (wait) { say.textContent = 'Loading muscles and bones…'; say.classList.add('wait'); }
+  try { await viewer.fetchLayer('muscles'); } catch { if (viewer.body === body && STOPS.includes(viewer.layer)) { viewer.setLayer('skin'); press('layer', 'skin'); showDepth(); aboutLayer(); toast('The muscles and bones couldn’t be loaded. Check the connection and try again.'); } return false; }
+  finally { if (mine === loads) { say.textContent = 'Muscle'; say.classList.remove('wait'); } }
+  return viewer.body === body;
+}
+async function slideTo(v) { const load = viewer.slide(settle(v)); load.catch(() => { /* loadDepth says so */ }); press('layer', viewer.layer); showDepth(); if (viewer.has('muscles')) aboutLayer(); else { $('about').hidden = true; if (await loadDepth()) aboutLayer(); } }
+$('depth').addEventListener('pointerdown', loadDepth);
+$('depth').addEventListener('input', e => slideTo(e.target.value / 100));
+$('depth').addEventListener('keydown', e => { const by = { ArrowRight: 10, ArrowDown: 10, ArrowLeft: -10, ArrowUp: -10, PageDown: 50, PageUp: -50 }[e.key]; if (by) { e.preventDefault(); e.target.value = +e.target.value + by; slideTo(e.target.value / 100); } });
 $('layer').addEventListener('click', e => { if (e.target.dataset.v) chooseLayer(e.target.dataset.v); });
 $('turn').addEventListener('click', e => { if (e.target.dataset.v) viewer.turn(DIRS[e.target.dataset.v]); });
 $('sex').addEventListener('click', e => { if (e.target.dataset.v) setSex(e.target.dataset.v); });

@@ -28,6 +28,7 @@
 <link rel="modulepreload" href="js/sheet.js">
 <link rel="modulepreload" href="js/paint.js">
 <link rel="modulepreload" href="js/joints.js">
+<link rel="modulepreload" href="js/depth.js">
 <link rel="modulepreload" href="js/common.js">
 </head>
 <body>
@@ -47,6 +48,7 @@
       <div id="tip"></div>
       <div class="loading" id="loading"><p>Loading the body</p><progress id="progress" max="100" value="0"></progress></div>
     </div>
+    <div class="depth"><input id="depth" type="range" min="0" max="200" step="1" value="0" aria-label="Look from skin through muscle to bone"><span aria-hidden="true">Skin</span><span id="depthsay" role="status">Muscle</span><span aria-hidden="true">Bone</span></div>
     <footer class="tools">
       <p class="about" id="about" hidden>Muscles above the hips: one man’s, reshaped.</p>
       <button class="btn" id="home">Whole body</button>

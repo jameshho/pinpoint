@@ -28,6 +28,8 @@ and they stay out of the copied summary and question. Every rule and its basis i
 **From an organ to its pain:** choose an organ in the panel (or search for it), and the body turns to glass with that organ inside and soft patches on the skin where its pain is typically felt: red for
 the main place, orange for where it can also be felt. Clinician only. 13 organs, each with the Merck Manual page it comes from; no clinician has checked the list yet. It is in `js/referred.js`.
 
+**The slider under the body** goes from skin through muscle to bone. The view stands still, the layers fade into each other and the marked spots stay where they are. Muscles and bones load the first time it is touched.
+
 **Muscles** are a layer of their own. A tap also says which muscles lie there, outermost first, and the search finds muscles by name (also "hamstrings" or "rotator cuff").
 The muscles of the head, trunk and arms are one man's (BodyParts3D), reshaped to fit each body, so on the female body they are a man's muscles too. The hips, thighs and calves
 come from scans of the same two people as the bodies. Where the fit isn't sure enough, no muscle is named: nothing is better than a wrong name.

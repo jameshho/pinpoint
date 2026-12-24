@@ -111,3 +111,15 @@ fieldset{border:0;margin:24px 0 0;padding:0}legend{font-size:19px;font-weight:60
 @media(min-width:1241px) and (max-width:1320px){.tools{padding:10px 8px 26px;gap:8px}.tools .seg button{padding:5px 9px}.tools .btn{padding:8px 11px}}
 @media(min-width:600px) and (max-width:860px){.search{flex:1 1 150px}.parts{grid-template-columns:repeat(4,1fr)}}
 @media(min-width:600px) and (max-width:860px),(min-width:1101px) and (max-width:1240px){.tools{padding-left:8px;padding-right:8px;gap:6px}.tools .seg button{padding:5px 7px;font-size:14px}.tools .btn{padding:8px 9px;font-size:14px}}
+
+/* the slider from skin to bone: its own row under the body, never over it */
+.depth{position:relative;flex:none;display:flex;justify-content:space-between;align-items:flex-end;width:min(460px,calc(100% - 32px));height:44px;margin:0 auto -4px;font-size:13px;line-height:16px;color:var(--mute)}.patient .depth{display:none}
+.depth span{pointer-events:none;position:relative}.depth #depthsay{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+.depth input{-webkit-appearance:none;appearance:none;position:absolute;inset:0;width:100%;height:44px;margin:0;padding:0 0 16px;background:none;cursor:pointer;touch-action:pan-y;border-radius:9px}
+.depth input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#e0b49b,#a94b45 50%,#cfc3a6)}.depth input::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#e0b49b,#a94b45 50%,#cfc3a6)}
+.depth input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;border:2px solid var(--accent);background:#fff;box-shadow:0 1px 3px #13212e40}.depth input::-moz-range-thumb{box-sizing:border-box;width:24px;height:24px;border-radius:50%;border:2px solid var(--accent);background:#fff;box-shadow:0 1px 3px #13212e40}
+.depth.off input::-webkit-slider-thumb{border-color:var(--mute)}.depth.off input::-moz-range-thumb{border-color:var(--mute)}
+.depth .wait{animation:wait 1.6s ease-in-out infinite alternate}@keyframes wait{from{opacity:1}to{opacity:.55}}@media(prefers-reduced-motion:reduce){.depth .wait{animation:none}}
+@media(min-width:861px){.depth{height:38px;margin-bottom:0}.depth input{height:38px;padding-bottom:14px}.depth~.tools{padding-top:5px}}
+@media(max-width:860px){.stage{height:calc(82dvh + 40px)}}
+.depth input:focus-visible{outline:none}.depth input:focus-visible::-webkit-slider-thumb{outline:2px solid var(--accent);outline-offset:2px}.depth input:focus-visible::-moz-range-thumb{outline:2px solid var(--accent);outline-offset:2px}
