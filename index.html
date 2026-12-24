@@ -26,6 +26,9 @@
 <link rel="modulepreload" href="js/patient.js">
 <link rel="modulepreload" href="js/plain.js">
 <link rel="modulepreload" href="js/sheet.js">
+<link rel="modulepreload" href="js/paint.js">
+<link rel="modulepreload" href="js/joints.js">
+<link rel="modulepreload" href="js/common.js">
 </head>
 <body>
 <main class="app">
@@ -41,6 +44,7 @@
       <p class="hint" id="hint" role="status"></p>
       <span class="tag l" id="tagL"></span><span class="tag r" id="tagR"></span>
       <p class="about" id="about" hidden>Muscles above the hips: one man’s, reshaped.</p>
+      <div class="pbar" id="pbar"><div class="seg" id="tool" role="group" aria-label="Show where it hurts"><button data-v="mark">Spot</button><button data-v="paint">Paint</button></div><button class="btn" id="rub" aria-pressed="false" hidden>Rub out</button><button class="btn" id="unstroke" hidden>Undo stroke</button></div>
       <div id="tip"></div>
       <div class="loading" id="loading"><p>Loading the body</p><progress id="progress" max="100" value="0"></progress></div>
     </div>

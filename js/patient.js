@@ -1,6 +1,6 @@
 // The simple mode a patient fills in: tap where it hurts, how it feels, how bad it is. Everyday words only; nothing clinical is put on the page here.
 import { REGIONS, BY_ID } from './anatomy.js';
-import { PART, FEEL, placeName, areaName, plainSpot, strength } from './plain.js';
+import { PART, FEEL, placeName, areaName, plainSpot, plainSpotOf, strength } from './plain.js';
 
 const KEY = 'pinpoint-patient', FRESH = { on: false, step: 'where', cur: null, list: null };
 const SIDES = [['R', 'Right side'], ['L', 'Left side'], ['M', 'Middle']];
@@ -17,7 +17,7 @@ export function createPatient(app) {
   const spots = () => app.state().spots, spot = () => spots()[hand.cur];
   const btn = (act, text, cls = '', more = '') => `<button class="big ${cls}" data-p="${act}" ${more}>${text}</button>`;
   const nav = (back, next, text = 'Next') => `<div class="pnav">${back ? btn('go', 'Back', '', `data-to="${back}"`) : ''}${next ? btn('go', text, 'primary', `data-to="${next}"`) : ''}</div>`;
-  const item = (s, i) => `<b class="num">${i + 1}</b><span>${esc(plainSpot(s.d))}</span>`;
+  const item = (s, i) => `<b class="num">${i + 1}</b><span>${esc(plainSpotOf(s))}</span>`;
 
   const PAGES = {
     where() {
@@ -30,7 +30,7 @@ export function createPatient(app) {
         if (areas.length > 1 && !l.area) return [PART[l.region], 'Which part of it?', `<div class="pgrid">${areas.map(a => btn('area', esc(areaName(a, l.side)), '', `data-v="${esc(a)}"`)).join('')}</div><div class="pnav">${btn('listback', 'Back')}</div>`];
         return ['Which place is closest?', '', `<div class="pgrid">${here.filter(m => !l.area || m.area === l.area).map(m => btn('place', esc(placeName(m.id, l.side)), '', `data-v="${m.id}"`)).join('')}</div><div class="pnav">${btn('listback', 'Back')}</div>`];
       }
-      return ['Tap where it hurts', s ? 'Not quite right? Tap again to move it.' : 'First the body part, then the exact spot.',
+      return ['Show where it hurts', s ? s.area ? 'Paint more, or press Next.' : 'Not quite right? Tap again to move it.' : 'Tap the exact spot, or paint a larger area.',
         `${s ? `<p class="pplace">${item(s, hand.cur)}</p>` : ''}<div class="pnav">${back && !s ? btn('go', 'Back', '', 'data-to="more"') : ''}${btn('list', 'Choose from a list')}${s ? btn('go', 'Next', 'primary', 'data-to="feel"') : ''}</div>`];
     },
     feel() { const s = spot(); return ['How does it feel?', 'Pick as many as you like.', `<p class="pplace">${item(s, hand.cur)}</p><div class="pgrid">${FEEL.map(([v, t]) => btn('feel', t, 'pick', `data-v="${v}" aria-pressed="${s.types.includes(v)}"`)).join('')}</div>${nav('where', 'bad')}`]; },
@@ -39,7 +39,7 @@ export function createPatient(app) {
       <div class="pnav col">${btn('another', 'Yes, mark another place')}${btn('go', 'No, that’s all', 'primary', `data-to="${spots().length > 1 ? 'together' : 'done'}"`)}</div>`]; },
     together() {
       const n = spots().length, links = app.state().links;
-      const q = k => { const a = links[k]; return `<fieldset><legend>${(n > 2 ? ASK_MANY : ASK)[k]}</legend><div class="p3">${[['yes', 'Yes'], ['no', 'No'], ['unsure', 'Not sure']].map(([v, t]) => btn('link', t, 'pick', `data-k="${k}" data-v="${v}" aria-pressed="${a?.a === v}"`)).join('')}</div>${n > 2 && a?.a === 'yes' ? `<p class="lead" id="w${k}">Which ones?</p><div class="p3" role="group" aria-labelledby="w${k}">${spots().map((s, i) => btn('which', i + 1, 'pick', `data-k="${k}" data-v="${i}" aria-pressed="${a.s.includes(i)}" aria-label="${i + 1}: ${esc(plainSpot(s.d))}"`)).join('')}</div>` : ''}</fieldset>`; };
+      const q = k => { const a = links[k]; return `<fieldset><legend>${(n > 2 ? ASK_MANY : ASK)[k]}</legend><div class="p3">${[['yes', 'Yes'], ['no', 'No'], ['unsure', 'Not sure']].map(([v, t]) => btn('link', t, 'pick', `data-k="${k}" data-v="${v}" aria-pressed="${a?.a === v}"`)).join('')}</div>${n > 2 && a?.a === 'yes' ? `<p class="lead" id="w${k}">Which ones?</p><div class="p3" role="group" aria-labelledby="w${k}">${spots().map((s, i) => btn('which', i + 1, 'pick', `data-k="${k}" data-v="${i}" aria-pressed="${a.s.includes(i)}" aria-label="${i + 1}: ${esc(plainSpotOf(s))}"`)).join('')}</div>` : ''}</fieldset>`; };
       return ['Do these pains belong together?', '', `<ul class="plist">${spots().map((s, i) => `<li><p class="pplace">${item(s, i)}</p></li>`).join('')}</ul>${q('travel')}${q('start')}${nav('more', 'done')}`];
     },
     done() { return ['Thank you. Please hand this back now.', '', `<div class="pnav col">${btn('leave', 'For the clinician: show the notes', 'primary')}${btn('go', 'Go back to my answers', '', `data-to="${spots().length ? 'more' : 'where'}"`)}</div>`]; },
@@ -84,8 +84,10 @@ export function createPatient(app) {
     /** After a reload the patient stays in the simple mode. */
     resume() { if (hand.on) { show(); draw(); } },
     /** A tap close up: put the current place there, or start a new one. */
+    /** After a stroke of paint: which place it belongs to, or null when nothing is left of it. */
+    painted(i) { const had = hand.cur; hand.cur = i; draw(); if (i !== null && had === null) app.announce(`Place ${i + 1}. ${plainSpotOf(spot())}`); },
     tap(h) {
-      if (hand.step !== 'where') return; app.place(h, hand.cur); if (hand.cur === null) hand.cur = spots().length - 1; draw(); app.announce(`Place ${hand.cur + 1} marked. ${plainSpot(spot().d)}`);
+      if (hand.step !== 'where') return; app.place(h, hand.cur); if (hand.cur === null) hand.cur = spots().length - 1; draw(); app.announce(`Place ${hand.cur + 1} marked. ${plainSpotOf(spot())}`);
     },
   };
 }

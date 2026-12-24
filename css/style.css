@@ -100,3 +100,10 @@ fieldset{border:0;margin:24px 0 0;padding:0}legend{font-size:19px;font-weight:60
 .fold summary span{margin-left:auto}.fold>:last-child{margin-bottom:16px}.fold h3:first-of-type{margin-top:4px}
 .credit summary{cursor:pointer;width:max-content;padding:6px 0;text-decoration:underline}
 @media(max-width:860px){.slist button{min-height:44px}}
+/* painting an area, and the labels on the body */
+.canvas .over{pointer-events:none}.tag[hidden]{display:none}
+.pbar{position:absolute;z-index:1;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;width:max-content}.pbar[hidden]{display:none}.pbar .btn[aria-pressed=true]{background:#fff6e6;border-color:#d98200}.pbar .seg{box-shadow:0 0 0 3px #eef2f6b0}
+.about{bottom:58px}.pfull .pbar{display:none}
+.common{margin-top:12px;font-size:14px;line-height:1.45}.common p+p{margin-top:6px}.common .look{color:var(--warn)}.common a{color:var(--mute);font-size:13px}
+@media(max-width:860px){.tag{bottom:60px}.about{bottom:88px}.pbar .btn,.pbar .seg button{min-height:44px;font-size:15px}.pbar .btn{white-space:nowrap;padding:8px 10px}}
+.slist{grid-template-columns:minmax(0,1fr)}

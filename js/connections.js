@@ -40,7 +40,7 @@ const apart = (a, b) => Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.
 
 /** [{id, urgent, spots: [index], title, why, plain: [title, why]}], urgent first, at most four besides the urgent ones. Empty when nothing fits. */
 export function connections(c) {
-  const spots = c.spots.map(s => ({ ...s.d, p: s.p, types: s.types })), out = new Map(), used = new Set(), n = spots.length, pair = (i, j) => `${Math.min(i, j)}-${Math.max(i, j)}`;
+  const spots = c.spots.map(s => ({ ...s.d, p: s.p, types: s.types, rough: !!s.area?.own })), out = new Map(), used = new Set(), n = spots.length, pair = (i, j) => `${Math.min(i, j)}-${Math.max(i, j)}`;
   const add = (key, item, group) => { const o = out.get(key) || { ...item, spots: [] }; o.urgent ||= item.urgent; for (const i of group) if (!o.spots.includes(i)) o.spots.push(i); o.spots.sort((a, b) => a - b); out.set(key, o); for (const i of group) for (const j of group) if (i !== j) used.add(pair(i, j)); };
   if (n < 2) return [];
   // Low back pain with both legs is a pattern of three spots. Basis: bilateral sciatica is a taught red flag for cauda equina syndrome.
@@ -54,7 +54,8 @@ export function connections(c) {
     }
     for (const [i, j, urgent] of mine) { const a = spots[i], b = spots[j]; add(r.id + (r.key ? r.key(a, b) : ''), { id: r.id, urgent, title: typeof r.title === 'function' ? r.title(a, b) : r.title, why: typeof r.why === 'function' ? r.why(c, a, b) : r.why, plain: typeof r.plain === 'function' ? r.plain(c, a, b) : r.plain }, [i, j]); }
   }
-  const pairs = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (!used.has(pair(i, j)) && level(spots[i], spots[j])) pairs.push([i, j, spots[i], spots[j], apart(spots[i], spots[j])]);
+  // Only between exact points: the middle of a painted area is not a place to measure from.
+  const pairs = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (!used.has(pair(i, j)) && !spots[i].rough && !spots[j].rough && level(spots[i], spots[j])) pairs.push([i, j, spots[i], spots[j], apart(spots[i], spots[j])]);
   for (const [i, j, a, b, d] of pairs) if (a.dermatome === b.dermatome && d > .1) { const w = sideWord(a, b), t = a.dermatome;
     add(`derm${w}${t}`, { id: 'dermatome', urgent: false, title: t[0] === 'V' ? `Trigeminal nerve, ${w}${t}` : `${t} nerve root${w ? `, ${w.trim()}` : ''}`, why: `All in the ${w}${t} ${t[0] === 'V' ? 'territory' : 'dermatome'}.${t[0] === 'T' && t !== 'T1' ? ' Shingles follows such a band: look for a rash.' : ''}`, plain: [t[0] === 'V' ? `The feeling nerve of the face, ${w}${t}` : `The ${t} nerve where it leaves the spine${w ? `, ${w.trim()}` : ''}`, `All in the skin area served by the ${w}${t} ${t[0] === 'V' ? 'branch' : 'nerve'}.${t[0] === 'T' && t !== 'T1' ? ' Shingles follows such a band: look for a rash.' : ''}`] }, [i, j]); }
   for (const [i, j, a, b, d] of pairs) if (!used.has(pair(i, j)) && d <= .1) { const both = named(a).filter(x => named(b).includes(x));

@@ -12,6 +12,12 @@ a neutral page, and from there the clinician opens the clinical wording. There i
 ("Right medial arch", "Right lateral ankle"), and "over the" only appears when the finger is really on it, within about 1 cm (1.4 cm at the shoulder).
 On a small screen the first tap at a joint comes closer and the next one marks, so places 1 cm apart can be hit with a finger.
 
+**Painting an area:** press Paint under the body and colour in where it hurts, on the clinician's or the patient's screen. It shows in the image and the PDF, and the summary names the places it covers,
+always as "roughly". Close up, labels name the patient's own left and right, and the bony points stand out and carry labelled dots: a tap on a dot marks exactly that place. The shading at the feet, hands and arms follows the
+landmark list, because the models have no bones there.
+
+**Often goes with:** right on a place, the clinician sees what pain there commonly goes with and what can look the same, each with its source (`js/common.js`). Not a diagnosis.
+
 **Everyday or medical words:** the switch at the top of the panel changes the whole page: the place, what is there, pain types, symptoms, warnings, search, the summary,
 the image and the PDF. The question for OpenEvidence stays medical. The case itself doesn't change, so you can switch back and forth.
 

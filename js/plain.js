@@ -389,3 +389,10 @@ export function plainPart(name) {
   const [, side, rest] = /^(Left |Right )?(.*)$/i.exec(name), word = EVERYDAY_PART[rest.toLowerCase()]; if (word) return cap(`${side ? side.toLowerCase() : ''}${word}`);
   const v = /^([CTL])(\d+) vertebra/.exec(name); return v ? `${name.split(' ')[0]}, a bone of the ${{ C: 'neck', T: 'upper or middle back', L: 'lower back' }[v[1]]}` : name;
 }
+
+/* ── painted areas (js/paint.js) ── */
+const sidePlace = g => { const k = g.side === 'both' ? 'M' : g.side; return low(g.area ? areaName(g.area, k) : `${SIDE[k] ? `${SIDE[k]} ` : ''}${PART[g.region].toLowerCase()}`); }, bothSides = a => a.places.every(g => g.side === 'both');
+export const plainArea = a => { const t = a.places.map(g => `${sidePlace(g)}${g.side === 'both' && !bothSides(a) ? ' (both sides)' : ''}`); return `${t.length < 2 ? t[0] : `${t.slice(0, -1).join(', ')} and ${t.at(-1)}`}${bothSides(a) ? ', on both sides' : ''}${a.more ? ', and a little next to it' : ''}${a.round ? ', all the way around' : ''}`; };
+export const plainAreaTitle = a => `Painted area: ${sidePlace(a.places[0])}${a.places[0].side === 'both' ? ', both sides' : ''}${a.places.length > 1 ? ' and nearby' : ''}`;
+/** What to call a spot on the patient's screen: its place, or the area they painted. */
+export const plainSpotOf = s => s.area?.own ? plainAreaTitle(s.area) : plainSpot(s.d);
