@@ -3,7 +3,7 @@ title: Pinpoint
 kind: app
 line: A public web page: tap where it hurts on a 3D body and get the clinical wording for that exact spot.
 from: README.md, CLAUDE.md, index.html, css/style.css, js/app.js, js/viewer.js, js/patient.js, js/paint.js, js/depth.js, js/plain.js, js/clinical.js, js/sheet.js, js/landmarks.js, js/model.js
-checked: f67ffd9
+checked: 52ea151
 ---
 ## At a glance
 - What it is: a web page with a female and a male 3D body, 271 places on each
@@ -151,7 +151,6 @@ Then: does it hurt anywhere else? With two places or more: does the pain travel 
 
 ## Open points
 - No clinician has reviewed anything: places, everyday words, warnings, rules, causes.
-- Fault: "fever" is written down as a red flag for back and for hip, but the page never offers it there, neither as a red flag nor as a symptom. The step that removes doubles removes it by mistake.
 - Muscles and the bones of feet, hands and arms are approximate. On the female body the upper muscles and those bones are a man's.
 - The models have no skull, ribs, collarbone, shoulder blade or stomach. Those places are named from the list only.
 - The feet have no muscles. No muscle is named where the fit is not sure enough.
@@ -165,7 +164,6 @@ Then: does it hurt anywhere else? With two places or more: does the pain travel 
 ## How to ask for changes
 - "In Pinpoint, rename 'Hand to patient' to 'Patient mode'."
 - "Make the Paint brush a little smaller."
-- "Fix the missing red flag 'fever' for the back and the hip."
 - "On the patient's screen, add 'Tight' to How does it feel."
 - "Open the page in Everyday words from the start."
 - "Put the newest version online." (this is the yes for a push)
@@ -173,7 +171,6 @@ Then: does it hurt anywhere else? With two places or more: does the pain travel 
 ## For Claude
 - Static page, no build step, not a Local App Kit app. Dev server: pinpoint in the workspace's .claude/launch.json, port 8174. Tests: node --test tests/.
 - js/app.js the page, js/viewer.js the 3D stage, js/patient.js the patient's mode (must not import clinical.js, connections.js or referred.js; a test checks), js/clinical.js questions and wording, js/plain.js everyday words, js/landmarks.js places (OVER holds the distances).
-- The fever fault: symptomsFor in js/clinical.js deletes the flag "fever" because it starts with "fever" itself. It should only go when another fever flag, such as "fever with a hot joint", is there. No test covers it.
 - After changing places: everyday name and description in js/plain.js, then tools/build-landmarks.mjs, build-beneath.mjs, build-shape.mjs, then the tests. CLAUDE.md has the order for muscles and bones.
 - Every tap is measured on the simple skin, also when the detailed one is shown. Keep it so, or wording changes.
 - Keep the credit line and the warning. No new dependencies without asking. Pushing to main publishes at once: only on a yes.

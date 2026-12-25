@@ -3,7 +3,7 @@ title: What it knows about pain
 kind: part
 line: The medical content: common causes per place, links between spots, organ pain, symptoms, red flags and the ready-made questions.
 from: js/common.js, js/connections.js, js/referred.js, js/clinical.js, js/plain.js, js/app.js, README.md
-checked: f67ffd9
+checked: 52ea151
 ---
 ## At a glance
 - Often goes with: 101 entries at 133 places, 24 of them dangerous or easily missed
@@ -77,8 +77,8 @@ checked: f67ffd9
 | Neck or throat | stiffness; arm numbness; arm weakness; headache; sore throat; neck lump; pain on swallowing; fever | recent trauma; fever with neck stiffness; gait disturbance or clumsy hands; difficulty breathing or drooling; new neurological deficit |
 | Chest | cough; palpitations; heartburn; pain on deep breath; tender to touch; nausea; rash; breast lump; fever | shortness of breath; sweating; fainting; tearing pain to the back; coughing blood; exertional pain |
 | Belly | nausea; vomiting; diarrhea; constipation; bloating; loss of appetite; painful urination; urinary frequency; jaundice; fever. Female body: vaginal bleeding; vaginal discharge; missed period; pain with periods; pain with intercourse. Male body: testicular pain; weak urine stream | rigid abdomen or guarding; vomiting blood; black or bloody stool; fainting; unable to pass stool or gas; pulsating mass. Female body: possible pregnancy. Male body: sudden severe testicular pain |
-| Upper or lower back | leg numbness; leg weakness; morning stiffness; muscle spasm; pain with coughing; painful urination | saddle numbness; new bladder or bowel dysfunction; progressive leg weakness; history of cancer; unexplained weight loss; significant trauma |
-| Hip, groin or bottom | limp; clicking or catching; stiffness; leg numbness; groin lump; reduced range of motion; painful urination. Female body: vaginal bleeding; pain with periods; pain with intercourse. Male body: testicular swelling | unable to bear weight; recent fall; irreducible groin lump. Female body: possible pregnancy. Male body: sudden severe testicular pain |
+| Upper or lower back | leg numbness; leg weakness; morning stiffness; muscle spasm; pain with coughing; painful urination | saddle numbness; new bladder or bowel dysfunction; progressive leg weakness; fever; history of cancer; unexplained weight loss; significant trauma |
+| Hip, groin or bottom | limp; clicking or catching; stiffness; leg numbness; groin lump; reduced range of motion; painful urination. Female body: vaginal bleeding; pain with periods; pain with intercourse. Male body: testicular swelling | unable to bear weight; fever; recent fall; irreducible groin lump. Female body: possible pregnancy. Male body: sudden severe testicular pain |
 | Shoulder, arm, elbow, wrist or hand | swelling; redness; warmth; bruising; stiffness; weakness; numbness; reduced range of motion; night pain; clicking or catching; weak grip; fever | visible deformity; fever with a hot joint; cold or pale limb; recent trauma |
 | Thigh, knee, shin, ankle or foot | swelling; redness; warmth; bruising; stiffness; weakness; numbness; reduced range of motion; locking; giving way; popping at injury; limp; fever | unable to bear weight; fever with a hot joint; one-sided calf swelling; cold or pale limb; pain out of proportion; visible deformity |
 
@@ -293,7 +293,6 @@ checked: f67ffd9
 
 ## Open points
 - Nothing here has been reviewed by a clinician.
-- Fault: "fever" is meant to be a red flag for back and hip, but it is never offered there.
 - "Often goes with" is thin on the head and trunk: 3 of 18 places on the head have an entry, the upper arm and forearm none, the kidney angle none.
 - Liver and prostate are left out on purpose: the source gave no clear place, or the body has none.
 - Finding no link doesn't mean the pains are unrelated. A drawn spread isn't used.
@@ -303,7 +302,6 @@ checked: f67ffd9
 
 ## How to ask for changes
 - "In Often goes with, add plantar fibroma at the mid-arch, with a source."
-- "Fix the missing red flag 'fever' for the back and the hip."
 - "Reword the everyday text of the appendix link."
 - "Add the liver to the organs, if a good source names a place."
 
