@@ -52,7 +52,7 @@ const GROUP = { head: 'head', neck: 'neck', chest: 'chest', abdomen: 'abdomen', 
 export function symptomsFor(regions, sex) {
   const s = new Set(), f = new Set();
   for (const r of regions) { const g = G[GROUP[r]]; for (const src of [g, g[sex]]) { src?.s.forEach(x => s.add(x)); src?.f.forEach(x => f.add(x)); } }
-  s.add('fever'); f.forEach(x => s.delete(x)); if ([...f].some(x => x.startsWith('fever'))) f.delete('fever'); if (f.has('fever')) s.delete('fever');
+  s.add('fever'); f.forEach(x => s.delete(x));          // a warning sign is never also an ordinary symptom, and is never dropped
   return { symptoms: [...s], flags: [...f] };
 }
 

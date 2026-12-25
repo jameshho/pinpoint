@@ -68,3 +68,8 @@ test('muscles are found by everyday and medical names in both modes, after the p
   const parts = [{ name: 'Left Flexor hallucis longus', layer: 'muscles' }, { name: 'Left Gastrocnemius (medial head)', layer: 'muscles' }, { name: 'Left Supraspinatus', layer: 'muscles' }, { name: 'Left Biceps femoris (long head)', layer: 'muscles' }], find = (q, everyday) => search(q, 'male', parts, everyday, plainPart);
   for (const everyday of [true, false]) { assert.ok(find('left hamstring', everyday).some(h => h.layer === 'muscles')); assert.equal(find('left calf muscle', everyday).find(h => h.kind === 'part').name, 'Left Gastrocnemius (medial head)'); }
   assert.match(find('left gastrocnemius', true).find(h => h.kind === 'part').text, /calf muscle/i); assert.equal(find('left gastrocnemius', false).find(h => h.kind === 'part').text, 'Left Gastrocnemius (medial head)'); });
+test('fever is asked about as a warning sign wherever the region lists it', () => {
+  const at = part => REGIONS.filter(r => symptomsFor([r], 'male').flags.includes(part)); assert.ok(at('fever').length > 1);
+  for (const r of at('fever')) { const o = symptomsFor([r], 'male'); assert.ok(!o.symptoms.includes('fever'), r); for (const other of REGIONS) assert.ok(symptomsFor([r, other], 'male').flags.includes('fever'), `${r} with ${other}`); }
+  for (const r of REGIONS) { const o = symptomsFor([r], 'female'); assert.ok([...o.symptoms, ...o.flags].some(x => x.startsWith('fever')), r); }
+});
